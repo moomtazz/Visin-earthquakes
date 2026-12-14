@@ -38,6 +38,8 @@ select { width: 100%; text-overflow: ellipsis; }
 #cities li[role] { cursor: pointer; }
 #cities li[aria-selected="true"] { background: var(--select); color: #fff; }
 #answer { flex: 1 1 100%; font-size: 17px; font-weight: 600; }
+#note { flex-basis: 100%; }
+#note:empty { display: none; }
 #quake:not(:empty) { margin-top: 12px; padding-left: 10px; border-left: 4px solid var(--select); font-size: 16px; }
 
 #sorts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
@@ -77,5 +79,6 @@ footer { margin-top: 20px; }
   .wide { flex-basis: 180px; }
   #reset { flex: 0 0 auto; }
   #rows button { min-width: 0; }
+  th, td { padding: 4px; }
   .combo { flex-basis: 100%; }
 }

@@ -132,6 +132,7 @@
     if (change.city) state.region = "";
     if (change.region || change.city || change.year) state.main = -1;
     if (change.main >= 0) Object.assign(state, NOTHING);
+    hush();
     if (!("quake" in change)) shown = 10;
     Object.assign(state, change);
     const q = byId.get(state.quake);
@@ -180,6 +181,7 @@
     T = TEXT[state.lang];
     document.documentElement.lang = state.lang;
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = T[e.dataset.t]; });
+    hush();
     $("city").placeholder = T.cityHint; $("cities").setAttribute("aria-label", T.city);
     $("year").innerHTML = `<option value="0">${T.allYears}</option>` + years.map((y) => `<option>${y}</option>`).join("");
     $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]}</option>`).join("");
@@ -298,6 +300,26 @@
   });
   list.addEventListener("mousedown", (event) => event.preventDefault());          // keep the focus in the text box
   list.addEventListener("click", (event) => { const li = event.target.closest("[role=option]"); if (li) choose(options[+li.id.slice(4)]); });
+
+  // ---------------------------------------------------------------- the sentence read aloud, with the voice of the browser
+  const synth = window.speechSynthesis;
+  let speech = null;
+  if (synth) synth.getVoices(); else $("speak").hidden = true;                      // the first call makes the browser load its voices
+  function hush() {
+    speech = null;
+    if (synth) synth.cancel();
+    $("speak").textContent = T.speak; $("note").textContent = "";
+  }
+  $("speak").onclick = () => {
+    if (speech) return hush();
+    hush();
+    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(T.voice));
+    if (!voice) { $("note").textContent = T.noVoice; return; }
+    const words = speech = new SpeechSynthesisUtterance(T.say($("answer").textContent + " " + $("quake").textContent));
+    words.lang = voice.lang; words.voice = voice;
+    words.onend = words.onerror = () => { if (speech === words) hush(); };
+    $("speak").textContent = T.stop; synth.speak(words);
+  };
 
   // ---------------------------------------------------------------- other controls
   $("year").onchange = (event) => set({ year: +event.target.value });
