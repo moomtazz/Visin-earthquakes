@@ -17,6 +17,9 @@ function placeInIndonesian(place) {
     + (PLACE[name] || name.replace(/^(.+) region$/, "sekitar $1").replace(/^Pulau[- ]Pulau /, "Kepulauan ")) + country;
 }
 
+// Only the name: "72 km N of Palu, Indonesia" -> "Palu"
+const bare = (place) => place.replace(/^\d+ km \w+ of /, "").replace(/, [^,]+$/, "").replace(/ region$/, "");
+
 window.TEXT = {
   id: {
     other: "English", decimal: ",", thousands: ".",
@@ -26,6 +29,12 @@ window.TEXT = {
     regions: { sum: "Sumatera", phi: "Filipina", pap: "Papua", jnt: "Jawa–Nusa Tenggara", mal: "Maluku–Laut Banda", sul: "Sulawesi" },
     year: "Tahun", region: "Wilayah", allYears: "Semua tahun", allRegions: "Semua wilayah",
     city: "Cari kota (radius 100 km)", cityHint: "misalnya Surabaya", cityNone: "Kota tidak ada di daftar", reset: "Hapus pilihan",
+    main: "Gempa besar (M7+)", noMain: "Belum dipilih", depth: "Kedalaman", followers: "Susulan M5+",
+    short: (place) => placeInIndonesian(bare(place)).replace("Kepulauan", "Kep."),
+    afterTitle: "Setelahnya: gempa besar yang dangkal lebih banyak susulannya",
+    afterSub: (s, d) => `Gempa M5+ dalam 100 km dan 30 hari setelah setiap M7+. Median: dangkal ${s}, dalam ${d}. Klik satu untuk melihatnya di peta.`,
+    answerMain: (m, place, date, n) => `Gempa M${m}, ${place}, ${date}: ${n ? `dalam 30 hari berikutnya ada ${n} gempa M5+ lain` : "tidak ada gempa M5+ lain dalam 30 hari berikutnya"} dalam jarak 100 km.`,
+    strongestAfter: (m) => `Yang paling kuat di antaranya M${m}.`,
     mapTitle: "Di mana: kebanyakan gempa kuat terjadi di Indonesia timur",
     mapSub: "Satu titik satu gempa: warna = kedalaman, ukuran = magnitudo. Arahkan atau klik titik untuk tanggal, kekuatan, dan kedalamannya.",
     islands: [["SUMATERA", 100.2, .6], ["KALIMANTAN", 114, .5], ["JAWA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
@@ -44,7 +53,7 @@ window.TEXT = {
     regionsSub: (year) => year ? "Batang = tahun itu. Garis tegak = rata-rata per tahun wilayah itu. Dalam kurung = selisihnya."
       : "Pilih tahun untuk membandingkan dengan rata-rata. Klik wilayah untuk melihatnya saja di peta dan di grafik tahun.",
     count: "Gempa", average: "Rata-rata per tahun", redPart: "Bagian merah",
-    answerAll: "Semua data: 2.000 gempa, rata-rata 200 per tahun. Cari kota, pilih tahun atau wilayah, atau klik titik di peta.",
+    answerAll: "Semua data: 2.000 gempa, rata-rata 200 per tahun. Cari kota, pilih tahun, wilayah, atau gempa besar, atau klik titik di peta.",
     answerRegion: (region, year, n, mean, km) => `${region}, ${year ? "tahun " + year : "2016–2025"}: ${n} gempa. Rata-rata wilayah ini ${mean} per tahun. Paling dalam ${km} km.`,
     answerCity: (city, year, n, mean) => `Dalam 100 km dari ${city}, ${year ? "tahun " + year : "2016–2025"}: ${n} gempa. Rata-rata ${mean} per tahun.`,
     strongest: (m, place, date) => `Paling kuat M${m}, ${place}, ${date}.`,
@@ -60,6 +69,12 @@ window.TEXT = {
     regions: { sum: "Sumatra", phi: "Philippines", pap: "Papua", jnt: "Java–Nusa Tenggara", mal: "Maluku–Banda Sea", sul: "Sulawesi" },
     year: "Year", region: "Region", allYears: "All years", allRegions: "All regions",
     city: "Find a city (100 km radius)", cityHint: "for example Surabaya", cityNone: "This city is not in the list", reset: "Clear selection",
+    main: "Big earthquake (M7+)", noMain: "None chosen", depth: "Depth", followers: "M5+ that followed",
+    short: (place) => bare(place).replace(/^Pulau[- ]Pulau /, ""),
+    afterTitle: "What follows: big shallow earthquakes bring more",
+    afterSub: (s, d) => `M5+ within 100 km in the 30 days after each M7+. Median: shallow ${s}, deep ${d}. Click one to see it on the map.`,
+    answerMain: (m, place, date, n) => `M${m}, ${place}, ${date}: ${n || "no"} other M5+ earthquake${n === 1 ? "" : "s"} within 100 km in the next 30 days.`,
+    strongestAfter: (m) => `The strongest of them was M${m}.`,
     mapTitle: "Where: most strong earthquakes hit eastern Indonesia",
     mapSub: "One dot per earthquake: colour = depth, size = magnitude. Point at or click a dot for its date, strength and depth.",
     islands: [["SUMATRA", 100.2, .6], ["BORNEO", 114, .5], ["JAVA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
@@ -78,7 +93,7 @@ window.TEXT = {
     regionsSub: (year) => year ? "Bar = that year. Upright line = that region's average year. In brackets = the difference."
       : "Select a year to compare with the average. Click a region to see only that one on the map and in the year chart.",
     count: "Earthquakes", average: "Average per year", redPart: "The red part",
-    answerAll: "All data: 2,000 earthquakes, 200 per year on average. Find a city, choose a year or a region, or click a dot on the map.",
+    answerAll: "All data: 2,000 earthquakes, 200 per year on average. Find a city, choose a year, a region or a big earthquake, or click a dot on the map.",
     answerRegion: (region, year, n, mean, km) => `${region}, ${year || "2016–2025"}: ${n} earthquakes. This region averages ${mean} per year. The deepest was at ${km} km.`,
     answerCity: (city, year, n, mean) => `Within 100 km of ${city}, ${year || "2016–2025"}: ${n} earthquakes. The average is ${mean} per year.`,
     strongest: (m, place, date) => `Strongest: M${m}, ${place}, ${date}.`,

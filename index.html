@@ -31,6 +31,10 @@
       <label for="region" data-t="region"></label>
       <select id="region"></select>
     </div>
+    <div class="field wide">
+      <label for="main" data-t="main"></label>
+      <select id="main"></select>
+    </div>
     <button type="button" id="reset" data-t="reset"></button>
     <p id="answer" role="status" aria-live="polite"></p>
   </div>
@@ -58,6 +62,7 @@
   </section>
   </div>
 
+  <div class="col">
   <section class="card">
     <h2 id="yearsTitle"></h2>
     <p class="muted" id="yearsSub"></p>
@@ -66,6 +71,13 @@
     <p class="muted" id="regionsSub"></p>
     <div id="regions" class="chart"></div>
   </section>
+
+  <section class="card">
+    <h2 data-t="afterTitle"></h2>
+    <p class="muted" id="afterSub"></p>
+    <div id="after" class="chart"></div>
+  </section>
+  </div>
   </div>
 </main>
 
@@ -81,6 +93,7 @@
 <script src="app/chart-map.js"></script>
 <script src="app/chart-depth.js"></script>
 <script src="app/chart-years.js"></script>
+<script src="app/chart-after.js"></script>
 <script src="app/main.js"></script>
 </body>
 </html>

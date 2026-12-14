@@ -26,9 +26,11 @@ button { font-size: 14px; font-weight: 600; padding: 0 16px; white-space: nowrap
 
 .card, .controls { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
-.field { display: flex; flex-direction: column; gap: 4px; flex: 0 1 220px; }
+.field { display: flex; flex-direction: column; gap: 4px; flex: 0 1 220px; min-width: 0; }
+select { width: 100%; text-overflow: ellipsis; }
 .field label { font-weight: 600; }
 .combo { position: relative; flex-basis: 260px; }
+.wide { flex-basis: 290px; }
 #cities { position: absolute; z-index: 10; top: 100%; left: 0; right: 0; max-height: 280px; margin: 4px 0 0; padding: 4px; overflow: auto; list-style: none;
           background: #fff; border: 1px solid var(--control); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 26, 34, .16); }
 #cities[hidden] { display: none; }
@@ -59,5 +61,7 @@ footer { margin-top: 20px; }
 @media (max-width: 640px) {
   .card, .controls { padding: 14px 12px; }
   .field { flex: 1 1 130px; }
+  .wide { flex-basis: 180px; }
+  #reset { flex: 0 0 auto; }
   .combo { flex-basis: 100%; }
 }

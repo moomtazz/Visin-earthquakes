@@ -59,7 +59,7 @@
 
       // Longitudes under the map, latitudes at its west edge; every 10 and 5 degrees, or 2 and 1 when zoomed in.
       { data: { values: Array.from({ length: 23 }, (_, i) => 96 + 2 * i).map((lon) => ({ lon, label: T.east(lon) })) },
-        transform: [{ filter: "(span < 20 || datum.lon % 10 === 0) && datum.lon > lon0 + span * 0.03 && datum.lon < lon0 + span * 0.97" }, { calculate: `lat1 - span * ${RATIO}`, as: "lat" }],
+        transform: [{ filter: "(span < 20 || datum.lon % 10 === 0) && (datum.lon - lon0) * width / span > 26 && (lon0 + span - datum.lon) * width / span > 26" }, { calculate: `lat1 - span * ${RATIO}`, as: "lat" }],
         mark: { type: "text", dy: 14, color: COLOR.muted, clip: false }, encoding: { ...at, text: { field: "label" } } },
       { data: { values: Array.from({ length: 17 }, (_, i) => i - 10).map((y) => ({ lat: y, label: T.north(y) })) },
         transform: [{ filter: `width >= 560 && (span < 20 || datum.lat % 5 === 0) && datum.lat < lat1 - span * 0.01 && datum.lat > lat1 - span * ${RATIO - .02}` }, { calculate: "lon0", as: "lon" }],

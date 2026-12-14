@@ -2,7 +2,7 @@
 (async function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const NOTHING = { year: 0, region: "", city: "", quake: -1 };
+  const NOTHING = { year: 0, region: "", city: "", main: -1, quake: -1 };
   const state = { lang: new URLSearchParams(location.search).get("lang") === "en" ? "en" : "id", ...NOTHING };
   const views = {};
 
@@ -14,15 +14,24 @@
     .sort((a, b) => "sid".indexOf(a.cls) - "sid".indexOf(b.cls));
   const byId = new Map(quakes.map((q) => [q.id, q]));
   const cities = DATA.cities.map(([name, lat, lon]) => ({ name, lat, lon })).sort((a, b) => a.name.localeCompare(b.name));
+  // Every M7+ from shallow to deep, with the earthquakes that followed within 100 km and 30 days.
+  const WINDOW = DATA.windowDays * 86400;
+  const mains = quakes.filter((q) => q.mag >= 7).sort((a, b) => a.depth - b.depth)
+    .map((q) => ({ q, after: quakes.filter((p) => p.time > q.time && p.time <= q.time + WINDOW && distance(q, p) <= DATA.nearKm) }));
+  const middle = (cls) => {                                    // the median number that followed, for one depth class
+    const v = mains.filter((e) => e.q.cls === cls).map((e) => e.after.length).sort((a, b) => a - b), m = v.length >> 1;
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  };
   const count = (f) => quakes.filter(f).length;
   const most = (list, key) => list.reduce((a, b) => (b[key] > a[key] ? b : a));
   const years = [...new Set(quakes.map((q) => q.year))].sort();
   const regions = DATA.regions.map((key) => ({ key, n: count((q) => q.region === key) })).sort((a, b) => b.n - a.n);
 
   // ---------------------------------------------------------------- the selection as numbers the charts understand
-  // The chosen point and the time window round it; a city counts all ten years.
+  // The chosen point and the time window round it: ten years for a city, 30 days for an M7+.
   function focus() {
-    const city = cities.find((c) => c.name === state.city);
+    const city = cities.find((c) => c.name === state.city), main = byId.get(state.main);
+    if (main) return { place: 1, cLon: main.lon, cLat: main.lat, from: main.time, to: main.time + WINDOW };
     return city ? { place: 1, cLon: city.lon, cLat: city.lat, from: 0, to: 1e12 } : { place: 0, cLon: 0, cLat: 0, from: 0, to: 1e12 };
   }
   function near(q, f = focus()) {
@@ -37,6 +46,8 @@
     const { year, region, city, quake } = state, f = focus();
     if (id === "map" || id === "depth") return { year, region, ...f, city, quake, hover: -1, ...VIEW };
     if (id === "regions") return { year, region: redRegion() };
+    if (id === "after") return { main: state.main };
+    if (state.main >= 0) f.place = 0;                          // an M7+ has no years to compare, so the year chart stays whole
     const list = quakes.filter((q) => near(q, f));
     return { year, region: redRegion(), ...f, average: list.length / years.length, top: Math.max(1, ...years.map((y) => list.filter((q) => q.year === y).length)) * 1.08 };
   }
@@ -50,7 +61,11 @@
   const clock = (q) => wib(q, { hour: "2-digit", minute: "2-digit" }) + " " + T.zone;
 
   function sentence(list) {
-    const { year, region, city } = state;
+    const { year, region, city } = state, main = mains.find((e) => e.q.id === state.main);
+    if (main) {
+      const { q, after } = main;
+      return T.answerMain(num(q.mag, 1), T.place(q.place), day(q), after.length) + (after.length ? " " + T.strongestAfter(num(most(after, "mag").mag, 1)) : "");
+    }
     if (city) {
       const words = [T.answerCity(city, year, num(list.length), num(quakes.filter((q) => near(q)).length / years.length))];
       if (list.length) { const q = most(list, "mag"); words.push(T.strongest(num(q.mag, 1), T.place(q.place), day(q))); } else words.push(T.none);
@@ -66,22 +81,25 @@
   }
   function describe() {
     const { year, region, city } = state, q = byId.get(state.quake), list = chosen();
-    $("year").value = year; $("region").value = region; $("city").value = city;
+    $("year").value = year; $("region").value = region; $("city").value = city; $("main").value = state.main;
     $("reset").disabled = !Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]);
     const average = num(values("years").average);
     $("yearsTitle").textContent = T.yearsTitle(city);
     $("yearsSub").textContent = city ? T.yearsSubCity(city, average) : T.yearsSub(T.regions[redRegion()], average);
     $("regionsTitle").textContent = T.regionsTitle(year); $("regionsSub").textContent = T.regionsSub(year);
+    $("afterSub").textContent = T.afterSub(num(middle("s")), num(middle("d")));
     $("answer").textContent = sentence(list);
     $("quake").textContent = q ? T.quake(num(q.mag, 1), T.place(q.place), `${day(q)}, ${clock(q)}`, num(q.depth, 0)) : "";
     $("map").setAttribute("aria-label", T.mapLabel(num(list.length))); $("depth").setAttribute("aria-label", T.depthLabel(num(list.length)));
   }
 
   // ---------------------------------------------------------------- selection
-  // A region and a city both answer "where", so choosing one replaces the other. A year can be added to either.
+  // A region, a city and an M7+ each answer "where", so choosing one replaces the others. A year can be added to a region or a city.
   function set(change) {
     if (change.region) state.city = "";
     if (change.city) state.region = "";
+    if (change.region || change.city || change.year) state.main = -1;
+    if (change.main >= 0) Object.assign(state, NOTHING);
     Object.assign(state, change);
     const q = byId.get(state.quake);
     if (q && !chosen().includes(q)) state.quake = -1;          // never keep an earthquake selected that is greyed out
@@ -119,7 +137,7 @@
   // ---------------------------------------------------------------- charts
   async function draw(id, spec, renderer) {
     spec.config = { font: "Plus Jakarta Sans", view: { stroke: null }, axis: { labelFontSize: 14 }, text: { fontSize: 14 } };
-    spec.data.values = quakes.map((q) => ({ ...q, regionName: T.regions[q.region] }));
+    if (!spec.data.values) spec.data.values = quakes.map((q) => ({ ...q, regionName: T.regions[q.region] }));
     if (views[id]) views[id].finalize();
     views[id] = (await vegaEmbed("#" + id, spec, { actions: false, renderer,
       formatLocale: { decimal: T.decimal, thousands: T.thousands, grouping: [3], currency: ["", ""] } })).view;
@@ -133,6 +151,8 @@
     $("year").innerHTML = `<option value="0">${T.allYears}</option>` + years.map((y) => `<option>${y}</option>`).join("");
     $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]}</option>`).join("");
     const dot = (size, color, label) => `<li><i style="width:${size}px;height:${size}px;background:${color}"></i>${label}</li>`;
+    $("main").innerHTML = `<option value="-1">${T.noMain}</option>` + mains.map((e) => e.q).sort((a, b) => b.time - a.time)
+      .map((q) => `<option value="${q.id}">${wib(q, { day: "numeric", month: "short", year: "numeric" })}, ${T.short(q.place)}, M${num(q.mag, 1)}</option>`).join("");
     $("legend").innerHTML = ["s", "i", "d"].map((c) => dot(12, COLOR[c], T.depths[c])).join("")
       + [5, 6, 7].map((m) => dot(Math.round(3.6 + (m - 5) * 2.8), COLOR.muted, m === 7 ? T.ringed : "M" + m)).join("");
     describe();
@@ -147,7 +167,20 @@
       const region = item && item.datum && item.datum.region;
       if (region) set({ region: region === state.region ? "" : region });
     });
+    const rows = mains.map(({ q, after }) => ({ id: q.id, cls: q.cls, n: after.length, deep: num(q.depth, 0) + " km", title: `M${num(q.mag, 1)}, ${day(q)}`,
+      label: `${T.short(q.place)} \u2019${String(q.year).slice(2)} · ${num(q.depth, 0)} km` }));
+    (await draw("after", afterSpec(T, values("after"), rows), "svg")).addEventListener("click", (event, item) => {
+      const main = item && item.datum && item.datum.id;
+      if (main === undefined) return;
+      set({ main: main === state.main ? -1 : main });
+      if (state.main >= 0) showMap();
+    });
     tips();
+  }
+  // The bars of the M7+ can sit far below the map, so bring the sentence and the map back into view.
+  function showMap() {
+    const { top, bottom } = $("map").getBoundingClientRect();
+    if (top < 0 || bottom > innerHeight) document.querySelector(".controls").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   // ---------------------------------------------------------------- details on demand, the same on the map and on the cross-section
@@ -236,6 +269,7 @@
   // ---------------------------------------------------------------- other controls
   $("year").onchange = (event) => set({ year: +event.target.value });
   $("region").onchange = (event) => set({ region: event.target.value });
+  $("main").onchange = (event) => set({ main: +event.target.value });
   $("reset").onclick = () => { set({ ...NOTHING }); $("year").focus(); };          // this button is now disabled, so the focus has to go somewhere
   $("lang").onclick = () => { state.lang = state.lang === "id" ? "en" : "id"; build(); };
 
