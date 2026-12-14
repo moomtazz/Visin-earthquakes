@@ -40,6 +40,19 @@ select { width: 100%; text-overflow: ellipsis; }
 #answer { flex: 1 1 100%; font-size: 17px; font-weight: 600; }
 #quake:not(:empty) { margin-top: 12px; padding-left: 10px; border-left: 4px solid var(--select); font-size: 16px; }
 
+#sorts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+#sorts [aria-pressed="true"] { border-color: var(--select); color: var(--select); box-shadow: inset 0 0 0 1px var(--select); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--muted); font-weight: 600; }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#rows tr:has([aria-pressed="true"]) { background: #EEF3FF; }
+#rows span { display: inline-block; padding: 0 4px; }
+#rows button { min-width: 160px; height: 36px; padding: 0 4px; text-align: left; border: 0; background: none; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+#rows [aria-pressed="true"] { color: var(--select); font-weight: 700; }
+#more { margin-top: 12px; }
+#more[hidden] { display: none; }
+
 .grid { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 7fr); gap: 16px; align-items: start; }
 .grid .card { margin: 0; min-width: 0; }
 .col { display: grid; gap: 16px; min-width: 0; }
@@ -63,5 +76,6 @@ footer { margin-top: 20px; }
   .field { flex: 1 1 130px; }
   .wide { flex-basis: 180px; }
   #reset { flex: 0 0 auto; }
+  #rows button { min-width: 0; }
   .combo { flex-basis: 100%; }
 }

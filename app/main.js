@@ -91,7 +91,39 @@
     $("answer").textContent = sentence(list);
     $("quake").textContent = q ? T.quake(num(q.mag, 1), T.place(q.place), `${day(q)}, ${clock(q)}`, num(q.depth, 0)) : "";
     $("map").setAttribute("aria-label", T.mapLabel(num(list.length))); $("depth").setAttribute("aria-label", T.depthLabel(num(list.length)));
+    drawList(list);
   }
+
+  // ---------------------------------------------------------------- the list of earthquakes: the same selection as text, and the way to one dot without a pointer
+  const ORDERS = [(a, b) => b.mag - a.mag || b.time - a.time, (a, b) => b.depth - a.depth, (a, b) => b.time - a.time];
+  let sorted = 0, shown = 10;
+  function drawList(list = chosen()) {
+    const focused = document.activeElement.dataset.quake;      // the rows are written again, so the focus has to be put back
+    $("listTitle").textContent = T.listTitle(num(list.length));
+    $("sorts").setAttribute("aria-label", T.sortBy);
+    $("sorts").childNodes.forEach((b, i) => { b.textContent = T.sorts[i]; b.setAttribute("aria-pressed", i === sorted); });
+    $("cols").innerHTML = T.cols.map((c, i) => `<th scope="col"${i ? ' class="n"' : ""}>${c}</th>`).join("");
+    $("rows").innerHTML = [...list].sort(ORDERS[sorted]).slice(0, shown).map((q) =>
+      `<tr><td><button type="button" data-quake="${q.id}" aria-pressed="${q.id === state.quake}">${day(q)}</button> <span>${T.place(q.place)}</span></td>`
+      + `<td class="n">${num(q.mag, 1)}</td><td class="n">${num(q.depth, 0)} km</td></tr>`).join("");
+    $("more").hidden = shown >= list.length;
+    const again = focused && $("rows").querySelector(`[data-quake="${focused}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }
+  ORDERS.forEach((_, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.onclick = () => { sorted = i; shown = 10; drawList(); };
+    $("sorts").append(b);
+  });
+  $("more").onclick = () => {
+    const first = shown;
+    shown += 20; drawList();
+    $("rows").children[first].querySelector("button").focus({ preventScroll: true });   // go on from the first new row
+  };
+  $("rows").addEventListener("click", (event) => {
+    const b = event.target.closest("[data-quake]");
+    if (b) { over = "map"; set({ quake: +b.dataset.quake === state.quake ? -1 : +b.dataset.quake }); }
+  });
 
   // ---------------------------------------------------------------- selection
   // A region, a city and an M7+ each answer "where", so choosing one replaces the others. A year can be added to a region or a city.
@@ -100,6 +132,7 @@
     if (change.city) state.region = "";
     if (change.region || change.city || change.year) state.main = -1;
     if (change.main >= 0) Object.assign(state, NOTHING);
+    if (!("quake" in change)) shown = 10;
     Object.assign(state, change);
     const q = byId.get(state.quake);
     if (q && !chosen().includes(q)) state.quake = -1;          // never keep an earthquake selected that is greyed out
