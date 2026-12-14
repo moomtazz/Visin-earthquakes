@@ -6,7 +6,7 @@
 
   // A plain degree grid: one degree is equally long both ways, so a pixel converts back to a place with one division.
   window.MAP = {
-    ratio: (LAT1 - LAT0) / (LON1 - LON0),
+    height: (width) => width * (LAT1 - LAT0) / (LON1 - LON0),
     toPixel: (q, width) => [(q.lon - LON0) * width / (LON1 - LON0), (LAT1 - q.lat) * width / (LON1 - LON0)],
     // The drawn radius in pixels, the ring of an M7+ included; the same rule as `area` below.
     radius: (q, width) => (1.8 + (q.mag - 5) * 1.4) * Math.min(1.2, Math.max(.65, width / 980)) + (q.mag >= 7 ? 4 : 0),
@@ -22,7 +22,7 @@
 
   window.mapSpec = (T, state, width) => ({
     $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-    width: "container", height: width * MAP.ratio, autosize: { type: "fit-x", contains: "padding" },
+    width, height: MAP.height(width), autosize: "none",
     padding: { left: 0, right: 0, top: 0, bottom: 24 },
     data: { name: "quakes" },
     params: [{ name: "year", value: state.year }, { name: "region", value: state.region }, { name: "hover", value: -1 }, { name: "quake", value: state.quake }],

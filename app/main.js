@@ -27,7 +27,7 @@
 
   function sentence() {
     const { year, region } = state, mean = region && regions.find((r) => r.key === region).n / years.length;
-    if (region) return T.answerRegion(T.regions[region], year, num(count(chosen)), num(mean));
+    if (region) return T.answerRegion(T.regions[region], year, num(count(chosen)), num(mean), num(Math.max(...quakes.filter(chosen).map((q) => q.depth)), 0));
     if (!year) return T.answerAll;
     const top = regions.map((r) => ({ ...r, v: count((q) => q.region === r.key && q.year === year), mean: r.n / years.length }))
       .reduce((a, b) => (b.v - b.mean > a.v - a.mean ? b : a));
@@ -40,18 +40,18 @@
     $("regionsTitle").textContent = T.regionsTitle(year); $("regionsSub").textContent = T.regionsSub(year);
     $("answer").textContent = sentence();
     $("quake").textContent = q ? T.quake(num(q.mag, 1), T.place(q.place), `${day(q)}, ${clock(q)}`, num(q.depth, 0)) : "";
-    $("map").setAttribute("aria-label", T.mapLabel(num(count(chosen))));
+    $("map").setAttribute("aria-label", T.mapLabel(num(count(chosen)))); $("depth").setAttribute("aria-label", T.depthLabel(num(count(chosen))));
   }
 
   // ---------------------------------------------------------------- selection
-  async function set(change) {
+  function set(change) {
     Object.assign(state, change);
     const q = byId.get(state.quake);
     if (q && !chosen(q)) state.quake = -1;                     // never keep an earthquake selected that is greyed out
     describe();
     for (const id of ["years", "regions"]) views[id].signal("year", state.year).signal("region", redRegion()).runAsync();
-    await views.map.signal("year", state.year).signal("region", state.region).signal("quake", state.quake).signal("hover", -1).runAsync();
-    tip();
+    for (const id of ["map", "depth"]) views[id].signal("year", state.year).signal("region", state.region).signal("quake", state.quake).signal("hover", -1).runAsync();
+    tips();
   }
 
   // ---------------------------------------------------------------- charts
@@ -74,7 +74,9 @@
       + [5, 6, 7].map((m) => dot(Math.round(3.6 + (m - 5) * 2.8), "#5F6B7A", m === 7 ? T.ringed : "M" + m)).join("");
     describe();
     const red = { ...state, region: redRegion() };
+    const deep = quakes.filter((q) => q.cls === "d").map((q) => q.lon);
     await draw("map", mapSpec(T, state, $("map").clientWidth), "canvas");
+    await draw("depth", depthSpec(T, state, $("depth").clientWidth, [Math.floor(Math.min(...deep)), Math.ceil(Math.max(...deep))]), "canvas");
     (await draw("years", yearsSpec(T, red), "svg")).addEventListener("click", (event, item) => {
       const year = item && item.datum && item.datum.year;
       if (year) set({ year: year === state.year ? 0 : year });
@@ -83,43 +85,56 @@
       const region = item && item.datum && item.datum.region;
       if (region) set({ region: region === state.region ? "" : region });
     });
-    tip();
+    tips();
   }
 
-  // ---------------------------------------------------------------- details on demand
+  // ---------------------------------------------------------------- details on demand, the same on the map and on the cross-section
   // The nearest dot answers, because a dot is only a few pixels wide. Distance counts from the edge of the dot or its ring,
   // so a big earthquake is not lost among the small ones that followed it.
-  let hover = -1;
-  function nearest(event) {
-    const box = $("map").getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top, width = views.map.width();
+  const PLOTS = { map: MAP, depth: DEPTH };
+  let hover = -1, over = "map";                                // `over`: the plot that shows the details, the last one used
+  function nearest(id, event) {
+    const box = $(id).getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top, width = views[id].width();
     let found = -1, reach = event.pointerType === "touch" ? 20 : 9;
     for (const q of quakes) {
       if (!chosen(q)) continue;
-      const [qx, qy] = MAP.toPixel(q, width), d = Math.hypot(qx - x, qy - y) - MAP.radius(q, width);
+      const [qx, qy] = PLOTS[id].toPixel(q, width), d = Math.hypot(qx - x, qy - y) - PLOTS[id].radius(q, width);
       if (d < reach) { reach = d; found = q.id; }
     }
     return found;
   }
-  function tip() {
-    const q = byId.get(hover >= 0 ? hover : state.quake), el = $("tip");
-    el.hidden = !q;
-    if (!q) return;
-    el.textContent = "";
-    [["b", "M" + num(q.mag, 1)], ["span", T.place(q.place)], ["span", `${day(q)}, ${clock(q)}`], ["span", T.deep(num(q.depth, 0))]]
-      .forEach(([tag, words]) => { const line = document.createElement(tag); line.textContent = words; el.append(line); });
-    const width = views.map.width(), [x, y] = MAP.toPixel(q, width), w = el.offsetWidth, h = el.offsetHeight;
-    const right = x + 18 + w <= width, left = x - 18 - w >= 0;
-    el.style.left = (right ? x + 18 : left ? x - 18 - w : Math.max(0, Math.min(x - w / 2, width - w))) + "px";
-    el.style.top = (right || left ? Math.max(0, Math.min(y - h / 2, width * MAP.ratio - h)) : y + 18) + "px";
+  function tips() {
+    const q = byId.get(hover >= 0 ? hover : state.quake);
+    for (const id of Object.keys(PLOTS)) {
+      const el = $(id).parentElement.querySelector(".tip");
+      el.hidden = !q || id !== over;
+      if (el.hidden) continue;
+      el.textContent = "";
+      [["b", "M" + num(q.mag, 1)], ["span", T.place(q.place)], ["span", `${day(q)}, ${clock(q)}`], ["span", T.deep(num(q.depth, 0))]]
+        .forEach(([tag, words]) => { const line = document.createElement(tag); line.textContent = words; el.append(line); });
+      const width = views[id].width(), [x, y] = PLOTS[id].toPixel(q, width), w = el.offsetWidth, h = el.offsetHeight;
+      const right = x + 18 + w <= width, left = x - 18 - w >= 0;
+      el.style.left = (right ? x + 18 : left ? x - 18 - w : Math.max(0, Math.min(x - w / 2, width - w))) + "px";
+      el.style.top = (right || left ? Math.max(0, Math.min(y - h / 2, PLOTS[id].height(width) - h)) : y + 18) + "px";
+    }
   }
-  function point(id) {
-    if (id === hover) return;
-    hover = id; $("map").style.cursor = id >= 0 ? "pointer" : "";
-    views.map.signal("hover", id).runAsync(); tip();
+  function point(id, quake) {
+    if (quake === hover) return;
+    hover = quake;
+    if (quake >= 0) over = id;
+    $(id).style.cursor = quake >= 0 ? "pointer" : "";
+    for (const plot of Object.keys(PLOTS)) views[plot].signal("hover", quake).runAsync();
+    tips();
   }
-  $("map").addEventListener("pointermove", (event) => { if (event.pointerType !== "touch") point(nearest(event)); });
-  $("map").addEventListener("pointerleave", () => point(-1));
-  $("map").addEventListener("click", (event) => { const id = nearest(event); hover = -1; set({ quake: id === state.quake ? -1 : id }); });
+  for (const id of Object.keys(PLOTS)) {
+    $(id).addEventListener("pointermove", (event) => { if (event.pointerType !== "touch") point(id, nearest(id, event)); });
+    $(id).addEventListener("pointerleave", () => point(id, -1));
+    $(id).addEventListener("click", (event) => {
+      const quake = nearest(id, event);
+      hover = -1; over = id;
+      set({ quake: quake === state.quake ? -1 : quake });
+    });
+  }
 
   // ---------------------------------------------------------------- controls
   $("year").onchange = (event) => set({ year: +event.target.value });
@@ -128,5 +143,8 @@
 
   await document.fonts.load('14px "Plus Jakarta Sans"');       // Vega measures text, so the font has to be there first
   await build();
-  new ResizeObserver(() => { const w = $("map").clientWidth; if (w) views.map.signal("width", w).signal("height", w * MAP.ratio).runAsync().then(tip); }).observe($("map").parentElement);
+  new ResizeObserver(() => {
+    const w = $("map").clientWidth;
+    if (w) Promise.all(["map", "depth"].map((id) => views[id].signal("width", w).signal("height", PLOTS[id].height(w)).runAsync())).then(tips);
+  }).observe($("map").parentElement);
 })();

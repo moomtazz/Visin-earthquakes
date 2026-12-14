@@ -31,15 +31,16 @@ button { font-size: 14px; font-weight: 600; padding: 0 16px; white-space: nowrap
 
 .grid { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 7fr); gap: 16px; align-items: start; }
 .grid .card { margin: 0; min-width: 0; }
+.col { display: grid; gap: 16px; min-width: 0; }
 
 .chart { width: 100%; margin-top: 8px; }
 .plot { position: relative; margin-top: 10px; }
-#map { margin: 0; touch-action: manipulation; }
-#map canvas { display: block; }
-#tip { position: absolute; z-index: 5; display: grid; width: max-content; max-width: 250px; padding: 8px 12px; border-radius: 8px;
+#map, #depth { display: block; margin: 0; touch-action: manipulation; }
+#map canvas, #depth canvas { display: block; }
+.tip { position: absolute; z-index: 5; display: grid; width: max-content; max-width: 250px; padding: 8px 12px; border-radius: 8px;
        background: var(--ink); color: #fff; pointer-events: none; }
-#tip[hidden] { display: none; }
-#tip b { font-size: 17px; }
+.tip[hidden] { display: none; }
+.tip b { font-size: 17px; }
 #legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
 #legend li { display: flex; align-items: center; gap: 7px; }
 #legend i { border-radius: 50%; }
