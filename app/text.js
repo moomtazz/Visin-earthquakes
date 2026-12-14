@@ -1,4 +1,22 @@
-// Every word on the page, in Indonesian (default) and English.
+// Every word on the page, in Indonesian (default) and English, and the translation of the USGS place names.
+(function () {
+const DIRECTION = { N: "utara", NNE: "utara-timur laut", NE: "timur laut", ENE: "timur-timur laut", E: "timur", ESE: "timur-tenggara",
+  SE: "tenggara", SSE: "selatan-tenggara", S: "selatan", SSW: "selatan-barat daya", SW: "barat daya", WSW: "barat-barat daya",
+  W: "barat", WNW: "barat-barat laut", NW: "barat laut", NNW: "utara-barat laut" };
+const PLACE = { "Banda Sea": "Laut Banda", "Molucca Sea": "Laut Maluku", "Flores Sea": "Laut Flores", "Ceram Sea": "Laut Seram",
+  "Savu Sea": "Laut Sawu", "Java Sea": "Laut Jawa", "Arafura Sea": "Laut Arafura", "South Indian Ocean": "Samudra Hindia bagian selatan",
+  "southern Sumatra": "Sumatera bagian selatan", "northern Sumatra": "Sumatera bagian utara", "Java": "Jawa" };
+const COUNTRY = { Indonesia: "", Philippines: ", Filipina", "Timor Leste": ", Timor-Leste", Palau: ", Palau", "Papua New Guinea": ", Papua Nugini" };
+
+// "72 km N of Palu, Indonesia" -> "72 km di utara Palu"
+function placeInIndonesian(place) {
+  const far = place.match(/^(\d+) km (\w+) of (.+)$/), parts = (far ? far[3] : place).split(", ");
+  const country = parts.length > 1 && parts[parts.length - 1] in COUNTRY ? COUNTRY[parts.pop()] : "";
+  const name = parts.join(", ");
+  return (far ? `${far[1]} km di ${DIRECTION[far[2]]} ` : "")
+    + (PLACE[name] || name.replace(/^(.+) region$/, "sekitar $1").replace(/^Pulau[- ]Pulau /, "Kepulauan ")) + country;
+}
+
 window.TEXT = {
   id: {
     other: "English", decimal: ",", thousands: ".",
@@ -6,14 +24,23 @@ window.TEXT = {
     subtitle: "2.000 gempa bermagnitudo 5 ke atas, 2016–2025, 11° LS–6° LU, 95–141° BT. Sumber: U.S. Geological Survey (USGS).",
     footer: "Data: USGS ANSS ComCat, diakses 6 Oktober 2026. Kelompok 05 (Kay's Family), EA234506.",
     regions: { sum: "Sumatera", phi: "Filipina", pap: "Papua", jnt: "Jawa–Nusa Tenggara", mal: "Maluku–Laut Banda", sul: "Sulawesi" },
-    year: "Tahun", region: "Wilayah", allYears: "Semua tahun",
+    year: "Tahun", region: "Wilayah", allYears: "Semua tahun", allRegions: "Semua wilayah",
+    mapTitle: "Di mana: kebanyakan gempa kuat terjadi di Indonesia timur",
+    mapSub: "Satu titik satu gempa: warna = kedalaman, ukuran = magnitudo. Arahkan atau klik titik untuk tanggal, kekuatan, dan kedalamannya.",
+    islands: [["SUMATERA", 100.2, .6], ["KALIMANTAN", 114, .5], ["JAWA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
+    densest: "Terpadat: Laut Maluku", east: (d) => `${d}° BT`, north: (d) => (d === 0 ? "0°" : `${Math.abs(d)}° ${d < 0 ? "LS" : "LU"}`),
+    depths: { s: "Dangkal 0–70 km", i: "Menengah 70–300 km", d: "Dalam, lebih dari 300 km" }, ringed: "M7+ (bercincin)",
+    place: placeInIndonesian, zone: "WIB", deep: (km) => `Kedalaman ${km} km`,
+    quake: (m, place, when, km) => `Gempa yang dipilih: M${m}, ${place}, ${when}, kedalaman ${km} km.`,
+    mapLabel: (n) => `Peta ${n} gempa yang dipilih.`,
     yearsTitle: "Kapan: 2018 dan 2019 paling ramai",
     yearsSub: (region) => `Gempa per tahun; merah = ${region}. Garis putus-putus: rata-rata, 200. Klik satu tahun untuk memilihnya.`,
     regionsTitle: (year) => year ? `Wilayah pada ${year}, dibanding rata-rata masing-masing` : "Jumlah per wilayah, 2016–2025",
     regionsSub: (year) => year ? "Batang = tahun itu. Garis tegak = rata-rata per tahun wilayah itu. Dalam kurung = selisihnya."
-      : "Pilih tahun untuk membandingkan dengan rata-rata. Klik wilayah untuk menandainya di grafik tahun.",
+      : "Pilih tahun untuk membandingkan dengan rata-rata. Klik wilayah untuk melihatnya saja di peta dan di grafik tahun.",
     total: "Semua wilayah", count: "Gempa", average: "Rata-rata per tahun", difference: "Selisih",
-    answerAll: (region, n) => `Semua tahun: 2.000 gempa, rata-rata 200 per tahun. ${region}: ${n} gempa.`,
+    answerAll: "Semua data: 2.000 gempa, rata-rata 200 per tahun. Pilih tahun, wilayah, atau titik di peta.",
+    answerRegion: (region, year, n, mean) => `${region}, ${year ? "tahun " + year : "2016–2025"}: ${n} gempa. Rata-rata wilayah ini ${mean} per tahun.`,
     answerYear: (year, n, top, v, mean) => `Tahun ${year}: ${n} gempa, rata-rata 200 per tahun. Paling naik dari rata-ratanya sendiri: ${top}, ${v} gempa (rata-rata ${mean}).`,
   },
   en: {
@@ -22,14 +49,24 @@ window.TEXT = {
     subtitle: "2,000 earthquakes of magnitude 5 or more, 2016–2025, 11°S–6°N, 95–141°E. Source: U.S. Geological Survey (USGS).",
     footer: "Data: USGS ANSS ComCat, accessed 6 October 2026. Group 05 (Kay's Family), EA234506.",
     regions: { sum: "Sumatra", phi: "Philippines", pap: "Papua", jnt: "Java–Nusa Tenggara", mal: "Maluku–Banda Sea", sul: "Sulawesi" },
-    year: "Year", region: "Region", allYears: "All years",
+    year: "Year", region: "Region", allYears: "All years", allRegions: "All regions",
+    mapTitle: "Where: most strong earthquakes hit eastern Indonesia",
+    mapSub: "One dot per earthquake: colour = depth, size = magnitude. Point at or click a dot for its date, strength and depth.",
+    islands: [["SUMATRA", 100.2, .6], ["BORNEO", 114, .5], ["JAVA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
+    densest: "Densest: Molucca Sea", east: (d) => `${d}°E`, north: (d) => (d === 0 ? "0°" : `${Math.abs(d)}°${d < 0 ? "S" : "N"}`),
+    depths: { s: "Shallow 0–70 km", i: "Intermediate 70–300 km", d: "Deep over 300 km" }, ringed: "M7+ (ringed)",
+    place: (place) => place.replace(/, Indonesia$/, ""), zone: "WIB (UTC+7)", deep: (km) => `${km} km deep`,
+    quake: (m, place, when, km) => `Selected earthquake: M${m}, ${place}, ${when}, ${km} km deep.`,
+    mapLabel: (n) => `Map of the ${n} selected earthquakes.`,
     yearsTitle: "When: 2018 and 2019 were the busiest years",
     yearsSub: (region) => `Earthquakes per year; red = ${region}. Dashed line: the mean, 200. Click a year to select it.`,
     regionsTitle: (year) => year ? `Regions in ${year}, against their own average` : "Count per region, 2016–2025",
     regionsSub: (year) => year ? "Bar = that year. Upright line = that region's average year. In brackets = the difference."
-      : "Select a year to compare with the average. Click a region to mark it in the year chart.",
+      : "Select a year to compare with the average. Click a region to see only that one on the map and in the year chart.",
     total: "All regions", count: "Earthquakes", average: "Average per year", difference: "Difference",
-    answerAll: (region, n) => `All years: 2,000 earthquakes, 200 per year on average. ${region}: ${n} earthquakes.`,
+    answerAll: "All data: 2,000 earthquakes, 200 per year on average. Choose a year, a region or a dot on the map.",
+    answerRegion: (region, year, n, mean) => `${region}, ${year || "2016–2025"}: ${n} earthquakes. This region averages ${mean} per year.`,
     answerYear: (year, n, top, v, mean) => `${year}: ${n} earthquakes, against an average of 200. Furthest above its own average: ${top}, ${v} earthquakes (average ${mean}).`,
   },
 };
+})();

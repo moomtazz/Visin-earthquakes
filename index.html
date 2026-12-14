@@ -29,6 +29,18 @@
     <p id="answer" role="status" aria-live="polite"></p>
   </div>
 
+  <div class="grid">
+  <section class="card">
+    <h2 data-t="mapTitle"></h2>
+    <p class="muted" data-t="mapSub"></p>
+    <div class="plot">
+      <div id="map" class="chart" role="img"></div>
+      <div id="tip" hidden></div>
+    </div>
+    <ul id="legend"></ul>
+    <p id="quake" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="card">
     <h2 data-t="yearsTitle"></h2>
     <p class="muted" id="yearsSub"></p>
@@ -37,6 +49,7 @@
     <p class="muted" id="regionsSub"></p>
     <div id="regions" class="chart"></div>
   </section>
+  </div>
 </main>
 
 <footer class="muted" data-t="footer"></footer>
@@ -47,6 +60,7 @@
 <script src="vendor/vega-embed.min.js"></script>
 <script src="app/data.js"></script>
 <script src="app/text.js"></script>
+<script src="app/chart-map.js"></script>
 <script src="app/chart-years.js"></script>
 <script src="app/main.js"></script>
 </body>
