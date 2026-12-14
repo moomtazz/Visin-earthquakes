@@ -2,20 +2,44 @@
 (async function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { lang: new URLSearchParams(location.search).get("lang") === "en" ? "en" : "id", year: 0, region: "", quake: -1 };
+  const NOTHING = { year: 0, region: "", city: "", quake: -1 };
+  const state = { lang: new URLSearchParams(location.search).get("lang") === "en" ? "en" : "id", ...NOTHING };
   const views = {};
 
+  // ---------------------------------------------------------------- data
   // One object per earthquake, the deep ones last so that they are drawn on top.
   const quakes = DATA.quakes.map(([lon, lat, depth, mag, time, region, place], id) =>
     ({ id, lon, lat, depth, mag, time, place, region: DATA.regions[region], year: new Date(time * 1000).getUTCFullYear(),
       cls: depth <= 70 ? "s" : depth <= 300 ? "i" : "d" }))
     .sort((a, b) => "sid".indexOf(a.cls) - "sid".indexOf(b.cls));
   const byId = new Map(quakes.map((q) => [q.id, q]));
+  const cities = DATA.cities.map(([name, lat, lon]) => ({ name, lat, lon })).sort((a, b) => a.name.localeCompare(b.name));
   const count = (f) => quakes.filter(f).length;
+  const most = (list, key) => list.reduce((a, b) => (b[key] > a[key] ? b : a));
   const years = [...new Set(quakes.map((q) => q.year))].sort();
   const regions = DATA.regions.map((key) => ({ key, n: count((q) => q.region === key) })).sort((a, b) => b.n - a.n);
-  const chosen = (q) => (!state.year || q.year === state.year) && (!state.region || q.region === state.region);
-  const redRegion = () => state.region || regions[0].key;      // with no region chosen, the year chart marks the busiest one
+
+  // ---------------------------------------------------------------- the selection as numbers the charts understand
+  // The chosen point and the time window round it; a city counts all ten years.
+  function focus() {
+    const city = cities.find((c) => c.name === state.city);
+    return city ? { place: 1, cLon: city.lon, cLat: city.lat, from: 0, to: 1e12 } : { place: 0, cLon: 0, cLat: 0, from: 0, to: 1e12 };
+  }
+  function near(q, f = focus()) {
+    return !f.place || (q.time >= f.from && q.time <= f.to && distance({ lat: f.cLat, lon: f.cLon }, q) <= DATA.nearKm);
+  }
+  function chosen() {
+    const f = focus();
+    return quakes.filter((q) => (!state.year || q.year === state.year) && (!state.region || q.region === state.region) && near(q, f));
+  }
+  const redRegion = () => (state.city ? "" : state.region || regions[0].key);      // with nothing chosen, the year chart marks the busiest region
+  function values(id) {
+    const { year, region, city, quake } = state, f = focus();
+    if (id === "map" || id === "depth") return { year, region, ...f, city, quake, hover: -1, ...VIEW };
+    if (id === "regions") return { year, region: redRegion() };
+    const list = quakes.filter((q) => near(q, f));
+    return { year, region: redRegion(), ...f, average: list.length / years.length, top: Math.max(1, ...years.map((y) => list.filter((q) => q.year === y).length)) * 1.08 };
+  }
 
   // ---------------------------------------------------------------- words
   let T;
@@ -25,33 +49,71 @@
   const day = (q) => wib(q, { day: "numeric", month: "long", year: "numeric" });
   const clock = (q) => wib(q, { hour: "2-digit", minute: "2-digit" }) + " " + T.zone;
 
-  function sentence() {
-    const { year, region } = state, mean = region && regions.find((r) => r.key === region).n / years.length;
-    if (region) return T.answerRegion(T.regions[region], year, num(count(chosen)), num(mean), num(Math.max(...quakes.filter(chosen).map((q) => q.depth)), 0));
+  function sentence(list) {
+    const { year, region, city } = state;
+    if (city) {
+      const words = [T.answerCity(city, year, num(list.length), num(quakes.filter((q) => near(q)).length / years.length))];
+      if (list.length) { const q = most(list, "mag"); words.push(T.strongest(num(q.mag, 1), T.place(q.place), day(q))); } else words.push(T.none);
+      const { cLat, cLon } = focus(), [x0, x1, y0, y1] = DATA.box, c = { lat: cLat, lon: cLon };
+      if ([{ lat: cLat, lon: x0 }, { lat: cLat, lon: x1 }, { lat: y0, lon: cLon }, { lat: y1, lon: cLon }].some((edge) => distance(c, edge) < DATA.nearKm)) words.push(T.edge);
+      return words.join(" ");
+    }
+    if (region) return T.answerRegion(T.regions[region], year, num(list.length), num(regions.find((r) => r.key === region).n / years.length), num(most(list, "depth").depth, 0));
     if (!year) return T.answerAll;
     const top = regions.map((r) => ({ ...r, v: count((q) => q.region === r.key && q.year === year), mean: r.n / years.length }))
       .reduce((a, b) => (b.v - b.mean > a.v - a.mean ? b : a));
-    return T.answerYear(year, num(count(chosen)), T.regions[top.key], top.v, num(top.mean));
+    return T.answerYear(year, num(list.length), T.regions[top.key], top.v, num(top.mean));
   }
   function describe() {
-    const { year, region } = state, q = byId.get(state.quake);
-    $("year").value = year; $("region").value = region;
-    $("yearsSub").textContent = T.yearsSub(T.regions[redRegion()]);
+    const { year, region, city } = state, q = byId.get(state.quake), list = chosen();
+    $("year").value = year; $("region").value = region; $("city").value = city;
+    $("reset").disabled = !Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]);
+    const average = num(values("years").average);
+    $("yearsTitle").textContent = T.yearsTitle(city);
+    $("yearsSub").textContent = city ? T.yearsSubCity(city, average) : T.yearsSub(T.regions[redRegion()], average);
     $("regionsTitle").textContent = T.regionsTitle(year); $("regionsSub").textContent = T.regionsSub(year);
-    $("answer").textContent = sentence();
+    $("answer").textContent = sentence(list);
     $("quake").textContent = q ? T.quake(num(q.mag, 1), T.place(q.place), `${day(q)}, ${clock(q)}`, num(q.depth, 0)) : "";
-    $("map").setAttribute("aria-label", T.mapLabel(num(count(chosen)))); $("depth").setAttribute("aria-label", T.depthLabel(num(count(chosen))));
+    $("map").setAttribute("aria-label", T.mapLabel(num(list.length))); $("depth").setAttribute("aria-label", T.depthLabel(num(list.length)));
   }
 
   // ---------------------------------------------------------------- selection
+  // A region and a city both answer "where", so choosing one replaces the other. A year can be added to either.
   function set(change) {
+    if (change.region) state.city = "";
+    if (change.city) state.region = "";
     Object.assign(state, change);
     const q = byId.get(state.quake);
-    if (q && !chosen(q)) state.quake = -1;                     // never keep an earthquake selected that is greyed out
+    if (q && !chosen().includes(q)) state.quake = -1;          // never keep an earthquake selected that is greyed out
     describe();
-    for (const id of ["years", "regions"]) views[id].signal("year", state.year).signal("region", redRegion()).runAsync();
-    for (const id of ["map", "depth"]) views[id].signal("year", state.year).signal("region", state.region).signal("quake", state.quake).signal("hover", -1).runAsync();
-    tips();
+    for (const id of Object.keys(views)) update(id, values(id));
+    tips(); travel();
+  }
+  function update(id, changes) {
+    for (const [name, value] of Object.entries(changes)) views[id].signal(name, value);
+    return views[id].runAsync();
+  }
+
+  // Move the map and the cross-section together to the chosen point, or back to the whole map.
+  let frame = 0;
+  function target() {
+    const f = focus(), span = 8;
+    if (!f.place) return FULL;
+    const [x0, x1, y0, y1] = DATA.box, tall = span * RATIO, clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+    return { lon0: clamp(f.cLon - span / 2, x0, x1 - span), lat1: clamp(f.cLat + tall / 2, y0 + tall, y1), span };
+  }
+  function travel() {
+    cancelAnimationFrame(frame);
+    const from = { ...VIEW }, to = target(), start = performance.now();
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || Object.keys(to).every((k) => from[k] === to[k]);
+    const step = async (now) => {
+      const k = still ? 1 : Math.min(1, Math.max(0, (now - start) / 450)), e = 1 - (1 - k) ** 3;
+      for (const key of Object.keys(to)) VIEW[key] = k === 1 ? to[key] : from[key] + (to[key] - from[key]) * e;
+      await Promise.all(["map", "depth"].map((id) => update(id, VIEW)));
+      tips();
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
   }
 
   // ---------------------------------------------------------------- charts
@@ -67,21 +129,21 @@
     T = TEXT[state.lang];
     document.documentElement.lang = state.lang;
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = T[e.dataset.t]; });
+    $("city").placeholder = T.cityHint; $("cities").setAttribute("aria-label", T.city);
     $("year").innerHTML = `<option value="0">${T.allYears}</option>` + years.map((y) => `<option>${y}</option>`).join("");
     $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]}</option>`).join("");
     const dot = (size, color, label) => `<li><i style="width:${size}px;height:${size}px;background:${color}"></i>${label}</li>`;
-    $("legend").innerHTML = ["s", "i", "d"].map((c) => dot(12, MAP.color[c], T.depths[c])).join("")
-      + [5, 6, 7].map((m) => dot(Math.round(3.6 + (m - 5) * 2.8), "#5F6B7A", m === 7 ? T.ringed : "M" + m)).join("");
+    $("legend").innerHTML = ["s", "i", "d"].map((c) => dot(12, COLOR[c], T.depths[c])).join("")
+      + [5, 6, 7].map((m) => dot(Math.round(3.6 + (m - 5) * 2.8), COLOR.muted, m === 7 ? T.ringed : "M" + m)).join("");
     describe();
-    const red = { ...state, region: redRegion() };
     const deep = quakes.filter((q) => q.cls === "d").map((q) => q.lon);
-    await draw("map", mapSpec(T, state, $("map").clientWidth), "canvas");
-    await draw("depth", depthSpec(T, state, $("depth").clientWidth, [Math.floor(Math.min(...deep)), Math.ceil(Math.max(...deep))]), "canvas");
-    (await draw("years", yearsSpec(T, red), "svg")).addEventListener("click", (event, item) => {
+    await draw("map", mapSpec(T, values("map"), $("map").clientWidth), "canvas");
+    await draw("depth", depthSpec(T, values("depth"), $("depth").clientWidth, [Math.floor(Math.min(...deep)), Math.ceil(Math.max(...deep))]), "canvas");
+    (await draw("years", yearsSpec(T, values("years")), "svg")).addEventListener("click", (event, item) => {
       const year = item && item.datum && item.datum.year;
       if (year) set({ year: year === state.year ? 0 : year });
     });
-    (await draw("regions", regionsSpec(T, red, regions.map((r) => r.key)), "svg")).addEventListener("click", (event, item) => {
+    (await draw("regions", regionsSpec(T, values("regions"), regions.map((r) => r.key)), "svg")).addEventListener("click", (event, item) => {
       const region = item && item.datum && item.datum.region;
       if (region) set({ region: region === state.region ? "" : region });
     });
@@ -96,10 +158,9 @@
   function nearest(id, event) {
     const box = $(id).getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top, width = views[id].width();
     let found = -1, reach = event.pointerType === "touch" ? 20 : 9;
-    for (const q of quakes) {
-      if (!chosen(q)) continue;
+    for (const q of chosen()) {
       const [qx, qy] = PLOTS[id].toPixel(q, width), d = Math.hypot(qx - x, qy - y) - PLOTS[id].radius(q, width);
-      if (d < reach) { reach = d; found = q.id; }
+      if (d < reach && qx >= 0 && qx <= width) { reach = d; found = q.id; }
     }
     return found;
   }
@@ -123,7 +184,7 @@
     hover = quake;
     if (quake >= 0) over = id;
     $(id).style.cursor = quake >= 0 ? "pointer" : "";
-    for (const plot of Object.keys(PLOTS)) views[plot].signal("hover", quake).runAsync();
+    for (const plot of Object.keys(PLOTS)) update(plot, { hover });
     tips();
   }
   for (const id of Object.keys(PLOTS)) {
@@ -136,15 +197,52 @@
     });
   }
 
-  // ---------------------------------------------------------------- controls
+  // ---------------------------------------------------------------- city search: a text box with a list, usable with the keyboard alone
+  const input = $("city"), list = $("cities");
+  let options = [], active = 0;
+  function open(event) {                                       // typing filters the list; opening it any other way shows every city
+    const typed = event && event.type === "input" ? input.value.trim().toLowerCase() : "";
+    const starts = cities.filter((c) => c.name.toLowerCase().startsWith(typed));
+    options = starts.concat(cities.filter((c) => !starts.includes(c) && c.name.toLowerCase().includes(typed)));
+    active = 0; show();
+  }
+  function show() {
+    list.innerHTML = options.map((c, i) => `<li id="city${i}" role="option" aria-selected="${i === active}">${c.name}</li>`).join("") || `<li class="muted">${T.cityNone}</li>`;
+    list.hidden = false; input.setAttribute("aria-expanded", "true");
+    if (!options.length) { input.removeAttribute("aria-activedescendant"); return; }
+    input.setAttribute("aria-activedescendant", "city" + active);
+    const li = list.children[active];                          // scroll inside the list only, never the page
+    if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop;
+    else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight;
+  }
+  function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); }
+  function choose(c) { close(); set({ city: c.name }); }
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("input", open);
+  input.addEventListener("click", open);
+  input.addEventListener("blur", () => { close(); input.value = state.city; });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) open();
+      else if (options.length) { active = (active + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; show(); }
+    } else if (event.key === "Enter") {
+      if (list.hidden) open(); else if (options.length) choose(options[active]);
+    } else if (event.key === "Escape") { close(); input.value = state.city; }
+  });
+  list.addEventListener("mousedown", (event) => event.preventDefault());          // keep the focus in the text box
+  list.addEventListener("click", (event) => { const li = event.target.closest("[role=option]"); if (li) choose(options[+li.id.slice(4)]); });
+
+  // ---------------------------------------------------------------- other controls
   $("year").onchange = (event) => set({ year: +event.target.value });
   $("region").onchange = (event) => set({ region: event.target.value });
+  $("reset").onclick = () => { set({ ...NOTHING }); $("year").focus(); };          // this button is now disabled, so the focus has to go somewhere
   $("lang").onclick = () => { state.lang = state.lang === "id" ? "en" : "id"; build(); };
 
   await document.fonts.load('14px "Plus Jakarta Sans"');       // Vega measures text, so the font has to be there first
   await build();
   new ResizeObserver(() => {
-    const w = $("map").clientWidth;
-    if (w) Promise.all(["map", "depth"].map((id) => views[id].signal("width", w).signal("height", PLOTS[id].height(w)).runAsync())).then(tips);
+    const width = $("map").clientWidth;
+    if (width) Promise.all(Object.keys(PLOTS).map((id) => update(id, { width, height: PLOTS[id].height(width) }))).then(tips);
   }).observe($("map").parentElement);
 })();

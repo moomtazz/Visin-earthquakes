@@ -18,6 +18,11 @@
 
 <main>
   <div class="controls">
+    <div class="field combo">
+      <label for="city" data-t="city"></label>
+      <input id="city" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="cities">
+      <ul id="cities" role="listbox" hidden></ul>
+    </div>
     <div class="field">
       <label for="year" data-t="year"></label>
       <select id="year"></select>
@@ -26,6 +31,7 @@
       <label for="region" data-t="region"></label>
       <select id="region"></select>
     </div>
+    <button type="button" id="reset" data-t="reset"></button>
     <p id="answer" role="status" aria-live="polite"></p>
   </div>
 
@@ -53,7 +59,7 @@
   </div>
 
   <section class="card">
-    <h2 data-t="yearsTitle"></h2>
+    <h2 id="yearsTitle"></h2>
     <p class="muted" id="yearsSub"></p>
     <div id="years" class="chart"></div>
     <h3 id="regionsTitle"></h3>
@@ -71,6 +77,7 @@
 <script src="vendor/vega-embed.min.js"></script>
 <script src="app/data.js"></script>
 <script src="app/text.js"></script>
+<script src="app/shared.js"></script>
 <script src="app/chart-map.js"></script>
 <script src="app/chart-depth.js"></script>
 <script src="app/chart-years.js"></script>

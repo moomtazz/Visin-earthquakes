@@ -38,7 +38,7 @@ def main():
         if not poly.is_empty and poly.area >= 0.002:
             land.append([[round(x, 2), round(y, 2)] for x, y in poly.exterior.coords[:-1]])
 
-    cities = pd.read_csv(os.path.join(ROOT, "data", "cities_indonesia.csv"))
+    cities = pd.read_csv(os.path.join(ROOT, "data", "cities_indonesia.csv")).sort_values("population", ascending=False)
     data = {
         "box": [95, 141, -11, 6], "nearKm": scene.NEAR_KM, "windowDays": scene.WINDOW_DAYS,
         "regions": keys, "quakes": quakes, "land": land,

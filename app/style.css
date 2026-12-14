@@ -18,14 +18,23 @@ p { margin: 0; text-wrap: pretty; }
 :focus-visible { outline: 3px solid var(--select); outline-offset: 2px; }
 
 .top { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
-button, select { font: inherit; font-size: 16px; height: 44px; padding: 0 12px; border: 1px solid var(--control); border-radius: 8px;
+button, select, input { font: inherit; font-size: 16px; height: 44px; padding: 0 12px; border: 1px solid var(--control); border-radius: 8px;
                  background: #fff; color: var(--ink); cursor: pointer; }
+input { width: 100%; cursor: text; }
+button:disabled { color: var(--control); border-color: var(--line); cursor: default; }
 button { font-size: 14px; font-weight: 600; padding: 0 16px; white-space: nowrap; }
 
 .card, .controls { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .field { display: flex; flex-direction: column; gap: 4px; flex: 0 1 220px; }
 .field label { font-weight: 600; }
+.combo { position: relative; flex-basis: 260px; }
+#cities { position: absolute; z-index: 10; top: 100%; left: 0; right: 0; max-height: 280px; margin: 4px 0 0; padding: 4px; overflow: auto; list-style: none;
+          background: #fff; border: 1px solid var(--control); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 26, 34, .16); }
+#cities[hidden] { display: none; }
+#cities li { padding: 10px; border-radius: 6px; font-size: 16px; }
+#cities li[role] { cursor: pointer; }
+#cities li[aria-selected="true"] { background: var(--select); color: #fff; }
 #answer { flex: 1 1 100%; font-size: 17px; font-weight: 600; }
 #quake:not(:empty) { margin-top: 12px; padding-left: 10px; border-left: 4px solid var(--select); font-size: 16px; }
 
@@ -50,4 +59,5 @@ footer { margin-top: 20px; }
 @media (max-width: 640px) {
   .card, .controls { padding: 14px 12px; }
   .field { flex: 1 1 130px; }
+  .combo { flex-basis: 100%; }
 }
