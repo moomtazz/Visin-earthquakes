@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gempa kuat di Indonesia, 2016–2025</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 data-t="title"></h1>
+    <p class="muted" data-t="subtitle"></p>
+  </div>
+  <button type="button" id="lang" data-t="other"></button>
+</header>
+
+<main>
+  <div class="controls">
+    <div class="field">
+      <label for="year" data-t="year"></label>
+      <select id="year"></select>
+    </div>
+    <div class="field">
+      <label for="region" data-t="region"></label>
+      <select id="region"></select>
+    </div>
+    <p id="answer" role="status" aria-live="polite"></p>
+  </div>
+
+  <section class="card">
+    <h2 data-t="yearsTitle"></h2>
+    <p class="muted" id="yearsSub"></p>
+    <div id="years" class="chart"></div>
+    <h3 id="regionsTitle"></h3>
+    <p class="muted" id="regionsSub"></p>
+    <div id="regions" class="chart"></div>
+  </section>
+</main>
+
+<footer class="muted" data-t="footer"></footer>
+
+<noscript>Halaman ini membutuhkan JavaScript. This page needs JavaScript.</noscript>
+<script src="vendor/vega.min.js"></script>
+<script src="vendor/vega-lite.min.js"></script>
+<script src="vendor/vega-embed.min.js"></script>
+<script src="app/data.js"></script>
+<script src="app/text.js"></script>
+<script src="app/chart-years.js"></script>
+<script src="app/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/PlusJakartaSans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root { --ink: #141A22; --muted: #5F6B7A; --line: #E3E8EE; --control: #8A96A5; --select: #1D4ED8; }
+
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px clamp(12px, 2.5vw, 48px); background: #F7F8FA; color: var(--ink);
+       font: 400 14px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; }
+h1 { margin: 0 0 6px; font-size: clamp(22px, 2vw, 34px); line-height: 1.22; max-width: 46em; }
+h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; }
+h3 { margin: 20px 0 2px; font-size: 16px; }
+p { margin: 0; text-wrap: pretty; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 3px solid var(--select); outline-offset: 2px; }
+
+.top { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+button, select { font: inherit; font-size: 16px; height: 44px; padding: 0 12px; border: 1px solid var(--control); border-radius: 8px;
+                 background: #fff; color: var(--ink); cursor: pointer; }
+button { font-size: 14px; font-weight: 600; padding: 0 16px; white-space: nowrap; }
+
+.card, .controls { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; flex: 0 1 220px; }
+.field label { font-weight: 600; }
+#answer { flex: 1 1 100%; font-size: 17px; font-weight: 600; }
+
+.chart { width: 100%; margin-top: 8px; }
+footer { margin-top: 20px; }
+
+@media (max-width: 640px) {
+  .card, .controls { padding: 14px 12px; }
+  .field { flex: 1 1 130px; }
+}
