@@ -191,9 +191,10 @@
     $("legend").innerHTML = ["s", "i", "d"].map((c) => dot(12, COLOR[c], T.depths[c])).join("")
       + [5, 6, 7].map((m) => dot(Math.round(3.6 + (m - 5) * 2.8), COLOR.muted, m === 7 ? T.ringed : "M" + m)).join("");
     describe();
-    const deep = quakes.filter((q) => q.cls === "d").map((q) => q.lon);
+    const deep = quakes.filter((q) => q.cls === "d").map((q) => q.lon), west = Math.floor(Math.min(...deep)), east = Math.ceil(Math.max(...deep));
+    facts(deep.length, west, east);
     await draw("map", mapSpec(T, values("map"), $("map").clientWidth), "canvas");
-    await draw("depth", depthSpec(T, values("depth"), $("depth").clientWidth, [Math.floor(Math.min(...deep)), Math.ceil(Math.max(...deep))]), "canvas");
+    await draw("depth", depthSpec(T, values("depth"), $("depth").clientWidth, [west, east]), "canvas");
     (await draw("years", yearsSpec(T, values("years")), "svg")).addEventListener("click", (event, item) => {
       const year = item && item.datum && item.datum.year;
       if (year) set({ year: year === state.year ? 0 : year });
@@ -211,6 +212,18 @@
       if (state.main >= 0) showMap();
     });
     tips();
+  }
+  // The four headline numbers of the Assignment 2 dashboard. They describe all the data, so they do not follow the selection.
+  function facts(deep, west, east) {
+    const percent = (v) => num(100 * v, 0) + "%", [first, second] = regions, mean = quakes.length / years.length;
+    const busy = most(years.map((year) => ({ year, n: count((q) => q.year === year) })), "n"), s = middle("s"), d = middle("d");
+    $("facts").setAttribute("aria-label", T.facts);
+    $("facts").innerHTML = [
+      [percent(first.n / quakes.length), T.fact1(T.regions[first.key]), T.fact1b(first.n, num(quakes.length), T.regions[second.key], percent(second.n / quakes.length))],
+      [percent(deep / quakes.length), T.fact2, T.fact2b(deep, west, east)],
+      ["+" + percent(busy.n / mean - 1), T.fact3(busy.year), T.fact3b(busy.n, num(mean))],
+      [num(s / d) + "×", T.fact4, T.fact4b(num(s), num(d))],
+    ].map(([big, what, detail]) => `<li><b>${big}</b><span>${what}</span><p class="muted">${detail}</p></li>`).join("");
   }
   // The bars of the M7+ can sit far below the map, so bring the sentence and the map back into view.
   function showMap() {
