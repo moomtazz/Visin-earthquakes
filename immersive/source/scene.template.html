@@ -114,9 +114,9 @@
     ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'left';
     const items = [
-      { kind: 'dot', r: 12, color: COL.s, label: 'Shallow 0–70 km' },
-      { kind: 'dot', r: 12, color: COL.i, label: 'Intermediate 70–300 km' },
-      { kind: 'dot', r: 12, color: COL.d, label: 'Deep >300 km' },
+      { kind: 'dot', r: 12, color: COL.s, label: 'Shallow (dangkal) 0–70 km' },
+      { kind: 'dot', r: 12, color: COL.i, label: 'Mid (menengah) 70–300 km' },
+      { kind: 'dot', r: 12, color: COL.d, label: 'Deep (dalam) >300 km' },
       { kind: 'sep' },
       { kind: 'dot', r: 7, color: COL.muted, label: 'M5' },
       { kind: 'dot', r: 11, color: COL.muted, label: 'M6' },
@@ -598,8 +598,9 @@
 
     // Place names lie on the surface, each where it covers the fewest epicentres and no other name.
     const EM = 0.06, taken = [];
-    [['SUMATRA', 101, -0.5], ['BORNEO', 114, -0.5], ['SULAWESI', 121, -2.5], ['PAPUA', 138, -4.6],
-     ['JAVA', 110, -7.3], ['BANDA SEA', 127, -5.5]].forEach(function (p) {
+    // The same names as the 2D map, so the reader finds Kalimantan and Jawa in both views.
+    [['SUMATERA', 101, -0.5], ['KALIMANTAN', 114, -0.5], ['SULAWESI', 121, -2.5], ['PAPUA', 138, -4.6],
+     ['JAWA', 110, -7.3], ['LAUT BANDA', 127, -5.5]].forEach(function (p) {
       const w = p[0].length * EM * CH + 0.03, h = EM + 0.02;
       let best = null;
       for (let dx = -3; dx <= 3; dx += 0.5) for (let dy = -2; dy <= 2; dy += 0.5) {
@@ -768,11 +769,12 @@
       applyFilters();
     },
     tick: function (time, dtMs) {
-      // On a screen, start looking directly at the title + diorama (clean -10 deg pitch, zero obstruction).
+      // On a screen, look down a little more than before (-16 deg) so the band down to 300 km sits above the fixed
+      // button bar; at -10 deg the bar covered it on a 1366x768 laptop.
       if (!this.pitched) {
         const lc = document.querySelector('[look-controls]').components['look-controls'];
         if (lc && lc.pitchObject) {
-          lc.pitchObject.rotation.x = -10 * DEG;
+          lc.pitchObject.rotation.x = -16 * DEG;
           this.pitched = true;
         }
       }

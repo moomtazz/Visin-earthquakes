@@ -62,8 +62,10 @@ window.TEXT = {
     short: (place) => placeInIndonesian(bare(place)).replace("Kepulauan", "Kep."),
     afterTitle: "Gempa dangkal lebih banyak susulan",
     afterSub: "Panjang batang = jumlah gempa susulan (aftershock) M5+ dalam 100 km, 30 hari setelah tiap M7+. Klik batang untuk melihat susulannya",
-    answerMain: (m, place, date, n) => `Gempa M${m}, ${place}, ${date}: ${n ? `dalam 30 hari berikutnya ada ${n} gempa susulan (aftershock) M5+` : "tidak ada gempa susulan (aftershock) M5+ dalam 30 hari berikutnya"} dalam jarak 100 km.`,
-    strongestAfter: (m) => `Susulan terkuat: M${m}.`,
+    // The strongest aftershock comes first, because in Round 1 readers stopped at the count and answered 33.
+    answerMain: (m, place, date, n, top) => `Gempa M${m}, ${place}, ${date}. ` + (n
+      ? `Susulan (aftershock) terkuat: M${top}, dari ${n} gempa susulan M5+ dalam 30 hari berikutnya dan dalam jarak 100 km.`
+      : "Tidak ada gempa susulan (aftershock) M5+ dalam 30 hari berikutnya dalam jarak 100 km."),
     mapTitle: "Gempa dominan di timur",
     islands: [["SUMATERA", 100.2, .6], ["KALIMANTAN", 114, .5], ["JAWA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
     densest: "Terpadat: Laut Maluku", east: (d) => `${d}° BT`, north: (d) => (d === 0 ? "0°" : `${Math.abs(d)}° ${d < 0 ? "LS" : "LU"}`),
@@ -128,8 +130,9 @@ window.TEXT = {
     short: (place) => bare(place).replace(/^Pulau[- ]Pulau /, ""),
     afterTitle: "Shallow quakes bring more aftershocks",
     afterSub: "Bar length = number of M5+ aftershocks within 100 km, 30 days after each M7+. Click a bar to see them",
-    answerMain: (m, place, date, n) => `M${m}, ${place}, ${date}: ${n || "no"} M5+ aftershock${n === 1 ? "" : "s"} within 100 km in the next 30 days.`,
-    strongestAfter: (m) => `Strongest aftershock: M${m}.`,
+    answerMain: (m, place, date, n, top) => `M${m}, ${place}, ${date}. ` + (n
+      ? `Strongest aftershock: M${top}, out of ${n} M5+ aftershock${n === 1 ? "" : "s"} within 100 km in the next 30 days.`
+      : "No M5+ aftershocks within 100 km in the next 30 days."),
     mapTitle: "Most quakes strike the east",
     islands: [["SUMATRA", 100.2, .6], ["BORNEO", 114, .5], ["JAVA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
     densest: "Densest: Molucca Sea", east: (d) => `${d}°E`, north: (d) => (d === 0 ? "0°" : `${Math.abs(d)}°${d < 0 ? "S" : "N"}`),

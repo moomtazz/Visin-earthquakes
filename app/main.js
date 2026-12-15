@@ -113,6 +113,8 @@
   const wib = (q, options) => new Date((q.time + 7 * 3600) * 1000).toLocaleString(locale(), { timeZone: "UTC", ...options });
   const day = (q) => wib(q, { day: "numeric", month: "long", year: "numeric" });
   const clock = (q) => wib(q, { hour: "2-digit", minute: "2-digit" }) + " " + T.zone;
+  // Date and time together, as in the list, so the blue box answers "when" without a scroll down to the list.
+  const when = (q) => day(q) + ", " + clock(q);
 
   function sentence(list) {
     const { year, region, city, depthCls, magBand } = state, main = mains.find((e) => e.q.id === state.main);
@@ -123,16 +125,20 @@
     if (!list.length && !city) return T.none + suffix;
     if (main) {
       const { q } = main, after = extras.length ? main.after.filter(inBands) : main.after;
-      return T.answerMain(num(q.mag, 1), T.place(q.place), day(q), after.length) + (after.length ? " " + T.strongestAfter(num(most(after, "mag").mag, 1)) : "") + suffix;
+      return T.answerMain(num(q.mag, 1), T.place(q.place), when(q), after.length, after.length ? num(most(after, "mag").mag, 1) : "") + suffix;
     }
     if (city) {
       const words = [T.answerCity(city, year, num(list.length), num(summary.average))];
-      if (list.length) { const q = most(list, "mag"); words.push(T.strongest(num(q.mag, 1), T.place(q.place), day(q))); } else words.push(T.none);
+      if (list.length) { const q = most(list, "mag"); words.push(T.strongest(num(q.mag, 1), T.place(q.place), when(q))); } else words.push(T.none);
       const { cLat, cLon } = focus(), [x0, x1, y0, y1] = DATA.box, c = { lat: cLat, lon: cLon };
       if ([{ lat: cLat, lon: x0 }, { lat: cLat, lon: x1 }, { lat: y0, lon: cLon }, { lat: y1, lon: cLon }].some((edge) => distance(c, edge) < DATA.nearKm)) words.push(T.edge);
       return words.join(" ") + suffix;
     }
-    if (region) return (state.place ? T.placeIn(state.place, T.regions[region]) + " " : "") + T.answerRegion(T.regions[region], year, num(list.length), num(summary.regional.get(region).mean), num(most(list, "depth").depth, 0)) + suffix;
+    if (region) {
+      const top = most(list, "mag");
+      return (state.place ? T.placeIn(state.place, T.regions[region]) + " " : "") + T.answerRegion(T.regions[region], year, num(list.length), num(summary.regional.get(region).mean), num(most(list, "depth").depth, 0))
+        + " " + T.strongest(num(top.mag, 1), T.place(top.place), when(top)) + suffix;
+    }
     // Display controls and individual detail clicks do not create a filter query.
     if (!year) return extras.length ? T.answerFiltered(num(list.length)) + suffix : T.queryPrompt;
     const { rise, average } = summary;
@@ -198,6 +204,7 @@
   // ---------------------------------------------------------------- selection
   // A region, a city and an M7+ each answer "where", so choosing one replaces the others. A year can be added to a region or a city.
   function set(change) {
+    const before = { city: state.city, main: state.main };
     if (!("story" in change)) state.story = -1;
     if (change.region) state.city = "";
     if (change.city) state.region = "";
@@ -207,7 +214,8 @@
     hush();
     if (!("quake" in change)) shown = 10;
     Object.assign(state, change);
-    if ("city" in change || "year" in change || "depthCls" in change || "magBand" in change || change.main >= 0) {
+    // Choosing a region also clears a chosen city, so the summary of that city has to go too.
+    if ("city" in change || "region" in change || "year" in change || "depthCls" in change || "magBand" in change || change.main >= 0) {
       summary = state.city || state.year || state.depthCls || state.magBand ? summarize() : overview;
     }
     const q = byId.get(state.quake);
@@ -215,7 +223,9 @@
     if ("quake" in change && state.quake >= 0) chime(byId.get(state.quake));
     describe();
     for (const id of Object.keys(views)) update(id, values(id));
-    const shouldTravel = ("city" in change) || ("main" in change) || (!Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]));
+    // A region that replaces a city or an M7+ also sends the map back from that zoom.
+    const shouldTravel = ("city" in change) || ("main" in change) || (before.city && !state.city) || (before.main >= 0 && state.main < 0)
+      || (!Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]));
     if (shouldTravel) { manualZoom = false; travel(); }
     tips();
   }
