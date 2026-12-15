@@ -1,19 +1,19 @@
 # Naskah sesi
 
-Dibacakan apa adanya, sama untuk semua peserta. Lama sesi sekitar 12 menit. Diadaptasi dari naskah Assignment 3.
+Dibacakan apa adanya, sama untuk semua peserta. Lama sesi sekitar 15 menit. Diadaptasi dari naskah Assignment 3.
 
 **Peran:** satu fasilitator (membaca naskah), satu pencatat waktu, satu pencatat pengamatan. Maksimal tiga orang, supaya peserta tidak merasa dikerumuni.
 
 ## 0. Persiapan
 
 - Buka build yang akan diuji dan catat commit hash-nya di lembar observasi.
-- Pakai **Microsoft Edge** dengan internet menyala, karena suara Bahasa Indonesia untuk V2b diambil lewat internet. Nyalakan suara laptop dan coba tombol Bacakan sekali.
+- Pakai **Microsoft Edge** dengan internet menyala: internet diperlukan untuk suara Bahasa Indonesia di V2b dan untuk memuat tampilan VR di VR1. Nyalakan suara laptop dan coba tombol Bacakan sekali.
 - Muat ulang halaman supaya semua pilihan kembali ke awal.
-- Jangan perlihatkan layar sebelum V1. Simpan `ANSWER_KEY.md` di HP pencatat, jangan di laptop uji.
+- Jangan perlihatkan layar sebelum V1. Buka Google Sheet tim dan `ANSWER_KEY.md` di HP atau laptop pencatat, jangan di laptop uji.
 
 ## 1. Persetujuan
 
-> "Permisi, kami mahasiswa mata kuliah Information Visualisation di ITS. Kami sedang menguji sebuah tampilan data gempa, bukan menguji Anda. Boleh minta waktu sekitar **12 menit**?
+> "Permisi, kami mahasiswa mata kuliah Information Visualisation di ITS. Kami sedang menguji sebuah tampilan data gempa, bukan menguji Anda. Boleh minta waktu sekitar **15 menit**?
 >
 > Nanti saya minta Anda melihat dan memakai tampilan itu, lalu menjawab beberapa pertanyaan. Kalau ada yang membingungkan, itu kekurangan tampilannya, dan justru itu yang kami cari.
 >
@@ -39,26 +39,31 @@ Lanjut hanya kalau jawabannya jelas "ya". Kalau tidak, ucapkan terima kasih dan 
 
 Jangan memberi petunjuk, jangan menunjuk, jangan membenarkan atau menyalahkan jawaban. Kalau peserta bertanya caranya: "Silakan dicoba sesuai perkiraan Anda."
 
+Kalimatnya sama dengan sheet Pertanyaan di Google Sheet tim.
+
 **V1, 30 detik, tanpa menyentuh**
-> "Silakan lihat tampilan ini tanpa menyentuh apa pun. Menurut Anda, tampilan ini sedang memberi tahu apa?"
+> "Silakan lihat dulu tanpa menyentuh apa pun. Menurut Anda, apa yang ingin disampaikan dashboard ini?"
 
 **V2, batas 60 detik**
-> "Sekarang Anda boleh memakai tampilannya. Ada berapa gempa dalam jarak 100 kilometer dari kota Ambon?"
+> "Sekarang dashboard boleh digunakan. Ada berapa gempa dalam radius 100 km dari Ambon?"
 
 **V3, batas 60 detik**
-> "Di wilayah Sumatera, gempa yang paling dalam ada di kedalaman berapa kilometer?"
+> "Di Sumatera, berapa kedalaman gempa yang paling dalam?"
 
 **V4, batas 90 detik**
-> "Tahun 2018 gempanya lebih banyak dari biasanya. Wilayah mana yang paling naik dibandingkan rata-rata wilayah itu sendiri?"
+> "Pada 2018, region mana yang jumlah gempanya paling naik dibanding rata-rata region tersebut?"
 
 **V5, batas 90 detik**
-> "Pada November 2019 ada gempa besar, magnitudo 7,1, di dekat Ternate. Dari gempa-gempa yang menyusul di sekitarnya, yang paling kuat magnitudonya berapa?"
+> "Pada November 2019 ada gempa M7,1 dekat Ternate. Berapa magnitude aftershock terbesarnya?"
 
 **V6, batas 90 detik**
-> "Pada tahun 2021 ada gempa besar di Laut Flores. Tepatnya tanggal berapa, dan jam berapa?"
+> "Kapan gempa besar di Flores Sea tahun 2021 terjadi? Sebutkan tanggal dan jamnya."
 
 **V2b, batas 120 detik, di laptop, mouse dan trackpad disingkirkan**
-> "Sekarang coba tanpa mouse dan tanpa menyentuh layar, hanya dengan keyboard. Ada berapa gempa dalam jarak 100 kilometer dari kota Bengkulu? Anda boleh meminta tampilannya membacakan jawabannya."
+> "Sekarang hanya gunakan keyboard. Ada berapa gempa dalam radius 100 km dari Bengkulu? Boleh memakai tombol Bacakan."
+
+**VR1, batas 90 detik, di halaman 3D / VR (tombol "Tampilan 3D / VR" di kanan atas). Di laptop, tampilan bisa diputar dengan drag**
+> "Sekarang di tampilan VR, klik Deep. Gempa dalam paling banyak berada di bawah daerah mana?"
 
 ## 4. Setelah setiap tugas
 

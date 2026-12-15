@@ -5,6 +5,7 @@
   window.MAP = {
     height: (width) => width * RATIO,
     toPixel: (q, width) => [(q.lon - VIEW.lon0) * width / VIEW.span, (VIEW.lat1 - q.lat) * width / VIEW.span],
+    fromPixel: (x, y, width) => ({ lon: VIEW.lon0 + x * VIEW.span / width, lat: VIEW.lat1 - y * VIEW.span / width }),
     // The drawn radius in pixels, the ring of an M7+ included; the same rule as `area` below.
     radius: (q, width) => (1.8 + (q.mag - 5) * 1.4) * Math.min(1.2, Math.max(.65, width / 980)) * zoom() + (q.mag >= 7 ? 4 : 0),
   };
@@ -29,11 +30,25 @@
     projection: { type: "identity", reflectY: true, scale: { expr: "width / span" }, translate: { expr: "[-lon0 * width / span, lat1 * width / span]" } },
     view: { fill: COLOR.sea },
     layer: [
-      { data: { values: DATA.land.map(shape) }, mark: { type: "geoshape", fill: "#C5D0DC", stroke: "#9FB0C2", strokeWidth: .5, clip: true } },
-      // Not chosen: pale grey, underneath.
-      { transform: [{ filter: "!" + CHOSEN }, area(0)], mark: { type: "circle", color: COLOR.off, opacity: .45 }, encoding: { ...at, size } },
-      { transform: [{ filter: CHOSEN }, area(0)], mark: { type: "circle", opacity: 1, stroke: "white", strokeWidth: .35 }, encoding: { ...at, color: depthColor, size } },
-      { transform: [{ filter: "datum.mag >= 7 && " + CHOSEN }, area(4)], mark: { type: "point", filled: false, opacity: 1, strokeWidth: 1.5 },
+      { data: { values: DATA.land.map(shape) }, mark: { type: "geoshape", fill: "#D7E0EA", stroke: "#8FA2B8", strokeWidth: .6, clip: true } },
+      // Density mode: binned heat squares (solves 2,000-dot overplotting) when density === 1.
+      { transform: [
+          { filter: "density === 1 && " + CHOSEN },
+          { calculate: "floor(datum.lon * 2) / 2 + 0.25", as: "blon" },
+          { calculate: "floor(datum.lat * 2) / 2 + 0.25", as: "blat" },
+          { aggregate: [{ op: "count", as: "cnt" }], groupby: ["blon", "blat"] },
+        ],
+        mark: { type: "circle", opacity: 0.78, stroke: "white", strokeWidth: 0.4 },
+        encoding: {
+          longitude: { field: "blon", type: "quantitative" },
+          latitude: { field: "blat", type: "quantitative" },
+          size: { field: "cnt", type: "quantitative", legend: null, scale: { domain: [1, 45], range: [28, 720] } },
+          color: { field: "cnt", type: "quantitative", legend: null, scale: { domain: [1, 12, 35], range: ["#F1948A", "#C0392B", "#5B140B"] } },
+        } },
+      // Point mode: not chosen = pale grey underneath; chosen = crisp Seismic Thermal palette.
+      { transform: [{ filter: "density === 0 && !(" + CHOSEN + ")" }, area(0)], mark: { type: "circle", color: COLOR.off, opacity: .35 }, encoding: { ...at, size } },
+      { transform: [{ filter: "density === 0 && " + CHOSEN }, area(0)], mark: { type: "circle", opacity: .95, stroke: "white", strokeWidth: .4 }, encoding: { ...at, color: depthColor, size } },
+      { transform: [{ filter: "density === 0 && datum.mag >= 7 && " + CHOSEN }, area(4)], mark: { type: "point", filled: false, opacity: 1, strokeWidth: 1.8 },
         encoding: { ...at, color: depthColor, size } },
 
       // The 100 km circle round the chosen point.
@@ -49,13 +64,9 @@
           : { type, align: "left", dx: 8, color: COLOR.ink },
         encoding: { ...at, ...(type === "text" && { text: { field: "name" } }) } })),
 
-      // Names of the islands and the note of the densest place, as in Assignment 2.
+      // Names of the islands.
       { data: { values: T.islands.map(([name, lon, lat]) => ({ name, lon, lat })) }, transform: [{ filter: OVERVIEW }],
         mark: { type: "text", fontWeight: 600, color: COLOR.muted }, encoding: { ...at, text: { field: "name" } } },
-      { data: { values: [shape(ellipse(124.05, .62, 3.2, 1.5))] }, transform: [{ filter: OVERVIEW + " && year === 0 && region === '' && place === 0" }],
-        mark: { type: "geoshape", filled: false, stroke: "#B9770E", strokeWidth: 1.5, strokeDash: [5, 4] } },
-      { data: { values: [{ lon: 120.6, lat: 3.2 }] }, transform: [{ filter: OVERVIEW + " && year === 0 && region === '' && place === 0" }],
-        mark: { type: "text", align: "right", fontWeight: 600, color: "#B9770E", text: T.densest }, encoding: at },
 
       // Longitudes under the map, latitudes at its west edge; every 10 and 5 degrees, or 2 and 1 when zoomed in.
       { data: { values: Array.from({ length: 23 }, (_, i) => 96 + 2 * i).map((lon) => ({ lon, label: T.east(lon) })) },

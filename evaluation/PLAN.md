@@ -1,6 +1,6 @@
 # Evaluation plan
 
-**Status: written on 14 December 2026, before any session**, so that the tasks and success rules are on record before any data exists. Later changes go under section 10.
+**Status: written on 14 December 2026 and matched to the team's Google Sheet on 15 December 2026, before any session**, so that the tasks and success rules are on record before any data exists. Later changes go under section 10.
 
 The method is the one we used in Assignment 3 (screening, fixed task cards, 1 / 0.5 / 0 scoring, Single Ease Question, coded participants), adapted from the kiosk to the dashboard. The Assignment 3 results are about the kiosk and are **not** evidence for this project.
 
@@ -15,12 +15,14 @@ The method is the one we used in Assignment 3 (screening, fixed task cards, 1 / 
 | | Round 1 | Round 2 |
 |---|---|---|
 | Participants | 5 (`S01`–`S05`) | 3 (`S06`–`S08`), nobody from Round 1 |
-| Build | Assignment 2 charts and colours **plus the interactions**, weak points not repaired | the same build after the repair |
+| Build | commit `57c3780`: the Assignment 2 charts **plus the interactions**, with Kayla's additions of 15 December 2026 (density mode, zoom, a tour of four findings, depth and magnitude filters, a link to the 3D / VR view) | the same build after the repair |
 | Purpose | find what fails, in the interactions and in the old encoding | check whether the repair fixed it |
 
 Before Round 1, run one pilot (`P01`) to test the cards and the stopwatch. It does not count among the 5.
 
 The order is fixed: **add the interactions, Round 1, repair, Round 2.** Note the commit hash of the build in every session.
+
+Both rounds use the same tasks, wording, order, limits and scoring, so the two rounds can be compared. The data do not change, so the answers do not change either.
 
 Three people are a check, not a test. Report counts ("3 of 3"), not percentages or significance.
 
@@ -57,7 +59,7 @@ Include at least one M2 in each round. Anyone who normally uses a keyboard only 
 
 ## 5. Tasks
 
-Fixed order, because every task after V1 teaches the participant something about the display. Correct answers are in `ANSWER_KEY.md`, computed from the data. Exact wording is in `protocol/script.md`.
+Fixed order, because every task after V1 teaches the participant something about the display. Correct answers are in `ANSWER_KEY.md`, computed from the data. The exact wording read aloud is in section 5.1, and the same text is in `protocol/script.md` and in `User-Test-Question.xlsx` (sheet Pertanyaan). The wording keeps some English terms (region, magnitude, aftershock, Flores Sea); if a participant asks what one means, note it as a finding and do not explain it.
 
 | Task | Question | Serves | Interaction | Limit | 1 | 0.5 | 0 |
 |---|---|---|---|:-:|---|---|---|
@@ -68,10 +70,30 @@ Fixed order, because every task after V1 teaches the participant something about
 | V5 | Strongest earthquake that followed the Ternate M7.1 of November 2019 | Q4 | I4 M7+ | 90 s | M6.0 | gives the count (33) | anything else |
 | V6 | Exact date and time of the big Flores Sea earthquake of 2021 | Q4 | I1 details | 90 s | 14 December 2021 and 10:20 WIB | one of the two | neither |
 | V2b | How many within 100 km of Bengkulu, **without mouse or touch**, with the sentence read aloud | Q1 | N1 | 120 s | 32 | gets to Bengkulu, wrong number | anything else |
+| VR1 | In the 3D / VR view, after choosing Deep: under which area are most deep earthquakes? | Q2 | VR depth filter | 90 s | around Java – Flores – Banda Sea | names only central Indonesia | anything else |
+
+### 5.1 Wording read aloud
+
+Read exactly as written, the same for everyone. If one of these changes, change it in `protocol/script.md` and `User-Test-Question.xlsx` too, and record it in section 10.
+
+| Task | Limit | Read aloud (Bahasa Indonesia) |
+|---|:-:|---|
+| V1 | 30 s | "Silakan lihat dulu tanpa menyentuh apa pun. Menurut Anda, apa yang ingin disampaikan dashboard ini?" |
+| V2 | 60 s | "Sekarang dashboard boleh digunakan. Ada berapa gempa dalam radius 100 km dari Ambon?" |
+| V3 | 60 s | "Di Sumatera, berapa kedalaman gempa yang paling dalam?" |
+| V4 | 90 s | "Pada 2018, region mana yang jumlah gempanya paling naik dibanding rata-rata region tersebut?" |
+| V5 | 90 s | "Pada November 2019 ada gempa M7,1 dekat Ternate. Berapa magnitude aftershock terbesarnya?" |
+| V6 | 90 s | "Kapan gempa besar di Flores Sea tahun 2021 terjadi? Sebutkan tanggal dan jamnya." |
+| V2b | 120 s | "Sekarang hanya gunakan keyboard. Ada berapa gempa dalam radius 100 km dari Bengkulu? Boleh memakai tombol Bacakan." |
+| VR1 | 90 s | "Sekarang di tampilan VR, klik Deep. Gempa dalam paling banyak berada di bawah daerah mana?" |
+
+After every task: "Secara keseluruhan, tugas tadi terasa bagaimana? 1 = sangat sulit sampai 7 = sangat mudah." At the end: "Bagian mana yang paling membingungkan? Dan kalau boleh mengubah satu hal dari tampilan ini, apa yang akan Anda ubah?"
 
 V6 asks for the time of day because the menu of M7+ earthquakes already shows the date and the magnitude; the time is only in the details of the dot.
 
-V2 and V2b ask the same question about two cities, so the touch path and the non-touch path can be compared. V2b comes last, so some of its ease is practice. M2 participants do V2b on the laptop. **Run V2b in Microsoft Edge with internet**, because the Indonesian voice comes from an online service, and try the button before the participant arrives.
+V2 and V2b ask the same question about two cities, so the touch path and the non-touch path can be compared. V2b comes last, so some of its ease is practice. M2 participants do V2b on the laptop. **Run the session in Microsoft Edge with internet**: the Indonesian voice of V2b comes from an online service, and the VR view of VR1 loads A-Frame from the internet. Try the read-aloud button and the VR view before the participant arrives.
+
+VR1 comes last and uses the 3D / VR view that Kayla added on 15 December 2026. Its buttons are in English (Shallow, Deep); a participant who stumbles on that is a finding.
 
 An answer can be read from the sentence under the controls, from a chart, or from the list. All count. Note which one was used, because that shows where people look.
 
@@ -116,6 +138,7 @@ To be confirmed by the team before Round 1.
 - V2 and V6 succeed for at least 4 of 5. Wrong if people do not discover that a city can be searched or that dots can be opened.
 - V4 is the hardest, because "above its own average" needs a comparison. Wrong if V5 or V2b has a lower SEQ.
 - V2b takes longer than V2 but succeeds as often. Wrong if it fails for 2 or more of 5.
+- VR1 succeeds for at least 3 of 5. Wrong if people cannot find the Deep button or do not see where the dots are.
 
 ## 10. Deviations from the plan
 

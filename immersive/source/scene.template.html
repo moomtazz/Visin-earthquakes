@@ -5,7 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Group 05 · Immersive view · Earthquakes M5+ in Indonesia, 2016-2025</title>
   <!-- A-Frame. Opens in a phone or desktop browser; the goggles button enters VR on a headset. -->
-  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js" onerror="document.documentElement.dataset.noaframe=1"></script>
+  <style>
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      src: url("../../app/fonts/PlusJakartaSans-latin.woff2") format("woff2");
+      font-weight: 400 700;
+      font-display: swap;
+    }
+    body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; }
+    #back-pill {
+      position: fixed; top: 12px; left: 12px; z-index: 10;
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 44px; padding: 0 14px; border-radius: 8px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1; color: #0F172A; font-size: 12px; font-weight: 600;
+      text-decoration: none;
+    }
+    #back-pill:hover { border-color: #0F172A; }
+    /* Same actions as the 3D rail, for keyboard (shown on focus) and narrow screens. */
+    #keys {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap;
+      justify-content: center; gap: 6px; padding: 8px; opacity: 0; pointer-events: none;
+    }
+    #keys:focus-within { opacity: 1; pointer-events: auto; }
+    #keys button {
+      min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid #94A3B8; border-radius: 8px;
+      background: #FFFFFF; color: #0F172A; font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer;
+    }
+    #keys button:hover { border-color: #0F172A; }
+    #keys button[aria-pressed="true"] { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; }
+    :focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    @media (max-width: 640px) { #keys { opacity: 1; pointer-events: auto; padding-right: 76px; background: #F4F6F9; } }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #fail { display: none; margin: 80px 16px; color: #0F172A; }
+    [data-noaframe] #fail { display: block; }
+    body.in-vr #back-pill, body.in-vr #keys { display: none !important; }
+  </style>
   <script>
   /*
     VIEW-ONLY scene for EA234506 Group Assignment 2, Group 05 (Kay's Family).
@@ -35,15 +71,140 @@
   const DATA = __DATA_JSON__;
 
   const COL = { s: '#F1948A', i: '#C0392B', d: '#5B140B',
-                ink: '#141A22', muted: '#5F6B7A', line: '#9FB0C2', faint: '#D3DBE4',
-                land: '#C5D0DC', coast: '#9FB0C2', sea: '#F0F4F8', panel: '#FFFFFF', bar: '#BDC3C7',
-                cluster: '#B9770E', floor: '#E6EAF0' };
+                ink: '#0F172A', muted: '#475569', line: '#94A3B8', faint: '#D6DFE9',
+                land: '#D7E0EA', coast: '#8FA2B8', sea: '#EEF3F8', panel: '#FFFFFF', bar: '#CBD5E1',
+                cluster: '#B45309', floor: '#E8EDF3' };
   const CLASS_NAME = { s: 'Shallow', i: 'Intermediate', d: 'Deep' };
   const MAX_DEPTH = 700;
   const LON_MID = 122, LAT_MID = -2.5;           // the middle of the drawn map, 92-152 E, 14 S-9 N
 
   const depthClass = d => d <= 70 ? 's' : (d <= 300 ? 'i' : 'd');
+  const quakeRegion = (lon, lat) => lon < 106.5 ? 'sum' : (lat > 3.5 && lon >= 117 ? 'phi' : (lon >= 132 ? 'pap' : (lat <= -5.5 && lon < 126 ? 'jnt' : (lon >= 124 ? 'mal' : 'sul'))));
   const fmt = n => n.toLocaleString('en-US');
+
+  // Interactive filter + depth slicer state (clean low architectural console, zero view obstruction).
+  const FILTER = { depth: 'all', mag: 5, region: 'all', year: 0, threads: true, playing: false, playTime: 0, sliceKm: 0 };
+  const SCENE = { root: null, quakeHolder: null, quakeMesh: null, quakeRows: [], threadLines: null, slicePlane: null, selectRing: null, readoutTex: null, headerTex: null, consoleBtns: {} };
+  const REG_LABEL = { sum: 'Sumatra', phi: 'Philippines', pap: 'Papua', jnt: 'Java-Nusa Tenggara', mal: 'Maluku-Banda Sea', sul: 'Sulawesi' };
+
+  // Crisp high-DPI Plus Jakarta Sans canvas helper for 3D planes (way cleaner than A-Frame's default MSDF font)
+  function makeCanvasTex(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return { canvas: c, ctx: c.getContext('2d'), tex };
+  }
+
+  function drawHeader(yearText) {
+    if (!SCENE.headerTex) return;
+    const { canvas, ctx, tex } = SCENE.headerTex;
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Crisp editorial title
+    ctx.fillStyle = COL.ink;
+    ctx.font = '700 68px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('Strong earthquakes around Indonesia (' + yearText + ')', w / 2, 74);
+
+    // Clean legend row (Depth sequential + Magnitude size)
+    ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    const items = [
+      { kind: 'dot', r: 12, color: COL.s, label: 'Shallow 0–70 km' },
+      { kind: 'dot', r: 12, color: COL.i, label: 'Intermediate 70–300 km' },
+      { kind: 'dot', r: 12, color: COL.d, label: 'Deep >300 km' },
+      { kind: 'sep' },
+      { kind: 'dot', r: 7, color: COL.muted, label: 'M5' },
+      { kind: 'dot', r: 11, color: COL.muted, label: 'M6' },
+      { kind: 'ring', r: 13, color: COL.muted, label: 'M7+' }
+    ];
+    let totalW = 0;
+    items.forEach(it => {
+      if (it.kind === 'sep') { it.w = 40; }
+      else { it.w = it.r * 2 + 14 + ctx.measureText(it.label).width + 34; }
+      totalW += it.w;
+    });
+    let x = (w - totalW) / 2 + 16;
+    const y = 166;
+    items.forEach(it => {
+      if (it.kind === 'sep') {
+        ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x + 8, y - 16); ctx.lineTo(x + 8, y + 16); ctx.stroke();
+        x += it.w; return;
+      }
+      ctx.fillStyle = it.color;
+      ctx.beginPath(); ctx.arc(x + it.r, y, it.r, 0, Math.PI * 2); ctx.fill();
+      if (it.kind === 'ring') {
+        ctx.strokeStyle = it.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x + it.r, y, it.r + 7, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = COL.ink;
+      ctx.fillText(it.label, x + it.r * 2 + 14, y + 1);
+      x += it.w;
+    });
+    tex.needsUpdate = true;
+  }
+
+  function drawReadout(msg) {
+    if (!SCENE.readoutTex) return;
+    const { canvas, ctx, tex } = SCENE.readoutTex;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = COL.muted;
+    ctx.font = '600 26px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msg, canvas.width / 2, canvas.height / 2);
+    tex.needsUpdate = true;
+  }
+
+  function drawConsoleBtn(btn, labelText, active, swatch) {
+    const { canvas, ctx, tex } = btn.ct;
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = active ? '#1D4ED8' : '#FFFFFF';
+    ctx.strokeStyle = active ? '#1D4ED8' : '#CBD5E1';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, h - 8, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '600 28px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    if (swatch) {
+      ctx.fillStyle = active ? '#FFFFFF' : swatch;
+      ctx.beginPath(); ctx.arc(36, h / 2, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = active ? '#FFFFFF' : COL.ink;
+      ctx.textAlign = 'left';
+      ctx.fillText(labelText, 58, h / 2 + 1);
+    } else {
+      ctx.fillStyle = active ? '#FFFFFF' : COL.ink;
+      ctx.textAlign = 'center';
+      ctx.fillText(labelText, w / 2, h / 2 + 1);
+    }
+    tex.needsUpdate = true;
+  }
+
+  // Gentle Web Audio chime when inspecting a 3D earthquake
+  let vrAudio = null;
+  function playChime(depthKm, mag) {
+    try {
+      if (!vrAudio) vrAudio = new (window.AudioContext || window.webkitAudioContext)();
+      if (vrAudio.state === 'suspended') vrAudio.resume();
+      const now = vrAudio.currentTime, osc = vrAudio.createOscillator(), g = vrAudio.createGain();
+      const normD = Math.min(1, Math.max(0, depthKm / 650));
+      osc.type = mag >= 7 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(560 * Math.pow(0.22, normD), now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(Math.min(0.14, 0.04 + (mag - 5) * 0.04), now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.35);
+      osc.connect(g); g.connect(vrAudio.destination); osc.start(now); osc.stop(now + 0.38);
+    } catch (e) {}
+  }
 
   // The arc, and the three text sizes (letter height in metres at R).
   const DEG = Math.PI / 180;
@@ -135,7 +296,7 @@
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.frustumCulled = false;
-    parent.object3D.add(mesh);
+    if (parent) parent.object3D.add(mesh);
     return mesh;
   }
 
@@ -152,27 +313,144 @@
             ring(parent, x, y, z + 0.001, r * 1.55, r * 1.55 + 0.004, color)];
   }
 
-  // The map replays the ten years by itself, on a fixed loop that the viewer cannot start, stop or steer.
-  // It opens on the full picture (HOLD seconds), then adds the earthquakes year by year.
-  const PLAY = { hold: 15, perYear: 4, meshes: [], threads: [], m7: [], state: '' };
-  // rows are in time order, so "the first n" is always "everything up to this moment".
-  const cumulative = rows => DATA.year_list.map(y => rows.filter(q => q[4] <= y).length);
-  function showTime(seconds) {
-    const years = DATA.year_list, t = seconds % (PLAY.hold + PLAY.perYear * years.length);
-    const playing = t >= PLAY.hold;
-    const yi = playing ? Math.min(years.length - 1, Math.floor((t - PLAY.hold) / PLAY.perYear)) : years.length - 1;
-    const frac = playing ? (t - PLAY.hold) / PLAY.perYear - yi : 1;
-    const upto = cum => Math.round((yi ? cum[yi - 1] : 0) + frac * (cum[yi] - (yi ? cum[yi - 1] : 0)));
-    PLAY.meshes.forEach(function (m) { m.mesh.count = upto(m.cum); });
-    PLAY.threads.forEach(function (t) { t.geometry.setDrawRange(0, upto(t.cum) * 2); });
-    PLAY.m7.forEach(function (m) { m.object.visible = m.year <= years[yi]; });
-    const state = playing ? String(years[yi]) : 'all';
-    if (state === PLAY.state) return;
-    PLAY.state = state;
-    PLAY.year.setAttribute('value', playing ? state : years[0] + '-' + years[years.length - 1]);
-    PLAY.sub.setAttribute('value', playing ? DATA.years[years[yi]] + ' earthquakes this year' : 'all ' + fmt(DATA.n) + ' earthquakes');
-    PLAY.marker.visible = playing;
-    PLAY.marker.position.x = PLAY.barX(yi);
+  // Interactive filter + optional year-by-year replay (viewer controls play/pause, depth, magnitude, region, year).
+  const PLAY = { perYear: 2.2, m7: [], state: '' };
+  function matchesFilter(q, activeYear) {
+    if (FILTER.depth !== 'all' && depthClass(q[2]) !== FILTER.depth) return false;
+    if (q[3] < FILTER.mag) return false;
+    if (FILTER.region !== 'all' && quakeRegion(q[0], q[1]) !== FILTER.region) return false;
+    const yr = activeYear !== undefined ? activeYear : FILTER.year;
+    if (yr > 0 && q[4] !== yr) return false;
+    return true;
+  }
+  function refreshRaycasters() {
+    document.querySelectorAll('[raycaster]').forEach(function (el) {
+      if (el.components && el.components.raycaster) el.components.raycaster.refreshObjects();
+    });
+  }
+
+  function applyFilters(activeYear) {
+    if (!SCENE.root) return;
+    const root = SCENE.root;
+    if (SCENE.quakeMesh) {
+      root.object3D.remove(SCENE.quakeMesh);
+      SCENE.quakeMesh.geometry.dispose();
+      SCENE.quakeMesh.material.dispose();
+      SCENE.quakeMesh = null;
+    }
+    if (SCENE.threadLines) {
+      root.object3D.remove(SCENE.threadLines);
+      SCENE.threadLines.geometry.dispose();
+      SCENE.threadLines.material.dispose();
+      SCENE.threadLines = null;
+    }
+
+    const yr = activeYear !== undefined ? activeYear : FILTER.year;
+    const rows = DATA.quakes.filter(q => matchesFilter(q, yr));
+    SCENE.quakeRows = rows;
+
+    // Earthquake spheres (clickable InstancedMesh inside quakeHolder)
+    if (!SCENE.quakeHolder) {
+      SCENE.quakeHolder = document.createElement('a-entity');
+      SCENE.quakeHolder.classList.add('clickable');
+      root.appendChild(SCENE.quakeHolder);
+      SCENE.quakeHolder.addEventListener('click', function (evt) {
+        const inter = evt.detail && evt.detail.intersection;
+        if (!inter || inter.instanceId === undefined) return;
+        const q = SCENE.quakeRows[inter.instanceId];
+        if (!q) return;
+        const cls = depthClass(q[2]);
+        if (SCENE.selectRing) {
+          SCENE.selectRing.position.set(DX(q[0]), DY(q[2]), DZ(q[1]));
+          SCENE.selectRing.visible = true;
+        }
+        drawReadout('M' + q[3].toFixed(1) + '  ·  ' + q[2].toFixed(0) + ' km (' + CLASS_NAME[cls] + ')  ·  ' + q[4] + '  ·  ' + REG_LABEL[quakeRegion(q[0], q[1])]);
+        playChime(q[2], q[3]);
+      });
+    }
+    if (SCENE.quakeHolder.getObject3D('mesh')) SCENE.quakeHolder.removeObject3D('mesh');
+    if (rows.length) {
+      const mesh = discs(null, rows.map(q => ({
+        x: DX(q[0]), y: DY(q[2]), z: DZ(q[1]),
+        r: 0.007 + (q[3] - 5) * 0.0045,
+        color: COL[depthClass(q[2])]
+      })), true);
+      SCENE.quakeMesh = mesh;
+      SCENE.quakeHolder.setObject3D('mesh', mesh);
+    }
+    refreshRaycasters();
+
+    // Update 3D Depth Slice Plane (cuts cleanly across the diorama at 70 km or 300 km)
+    if (SCENE.slicePlane) {
+      SCENE.slicePlane.visible = FILTER.sliceKm > 0;
+      if (FILTER.sliceKm > 0) SCENE.slicePlane.position.y = DY(FILTER.sliceKm);
+    }
+    if (SCENE.selectRing) SCENE.selectRing.visible = false;
+
+    // Vertical depth threads for intermediate & deep earthquakes
+    if (FILTER.threads) {
+      const deeper = rows.filter(q => q[2] > 70);
+      if (deeper.length) {
+        const pos = [], colour = [], c = new THREE.Color();
+        deeper.forEach(function (q) {
+          c.set(COL[depthClass(q[2])]);
+          pos.push(DX(q[0]), LID, DZ(q[1]), DX(q[0]), DY(q[2]), DZ(q[1]));
+          colour.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        });
+        const tg = new THREE.BufferGeometry();
+        tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        tg.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+        SCENE.threadLines = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38 }));
+        root.object3D.add(SCENE.threadLines);
+      }
+    }
+
+    // M7+ surface rings
+    PLAY.m7.forEach(function (m) {
+      const okDepth = FILTER.depth === 'all' || m.cls === FILTER.depth;
+      const okReg = FILTER.region === 'all' || m.region === FILTER.region;
+      const okYear = yr === 0 || m.year === yr;
+      m.object.visible = okDepth && okReg && okYear;
+    });
+
+    // Update crisp canvas header & low console button states
+    const years = DATA.year_list;
+    const yText = yr > 0 ? String(yr) : (years[0] + '–' + years[years.length - 1]);
+    drawHeader(yText);
+    if (PLAY.marker) {
+      PLAY.marker.visible = yr > 0;
+      if (yr > 0) PLAY.marker.position.x = PLAY.barX(years.indexOf(yr));
+    }
+    syncConsole();
+  }
+  function syncConsole() {
+    const activeMap = {
+      all: FILTER.depth === 'all', s: FILTER.depth === 's', i: FILTER.depth === 'i', d: FILTER.depth === 'd',
+      m7: FILTER.mag === 7,
+      slice: FILTER.sliceKm > 0,
+      threads: FILTER.threads,
+      play: FILTER.playing
+    };
+    Object.keys(SCENE.consoleBtns).forEach(function (k) {
+      const b = SCENE.consoleBtns[k];
+      let lbl = b.label;
+      if (k === 'slice') lbl = FILTER.sliceKm ? 'Slice ' + FILTER.sliceKm + 'km' : 'Slice: Off';
+      if (k === 'play') lbl = FILTER.playing ? 'Pause' : 'Play 16–25';
+      drawConsoleBtn(b, lbl, !!activeMap[k], b.sw);
+      b.el.textContent = lbl;
+      if (k in activeMap) b.el.setAttribute('aria-pressed', String(activeMap[k]));
+    });
+  }
+  function showTime(dtSec) {
+    if (!FILTER.playing) return;
+    FILTER.playTime += dtSec;
+    const years = DATA.year_list;
+    const yi = Math.floor(FILTER.playTime / PLAY.perYear) % years.length;
+    const yr = years[yi];
+    if (yr !== FILTER.year) {
+      FILTER.year = yr;
+      applyFilters(yr);
+    }
   }
 
   // ---------------------------------------------------------------- the room: a floor to stand on
@@ -209,44 +487,112 @@
     lines(root, scale, COL.faint);
     rect(root, (DX(d[0]) + DX(d[1])) / 2, (DY(300) + DY(MAX_DEPTH)) / 2, n + 0.001, DX(d[1]) - DX(d[0]), DY(300) - DY(MAX_DEPTH), COL.s, 0.12);
 
-    // The surface: a thin film of land, the coastline, a 5 degree graticule. Its own x is east, y north, z up.
+    // The surface: subtle pale land film + crisp background-removed Indonesia vector outline (always readable!) + 5 degree graticule.
     const F = child(root, '0 ' + LID + ' ' + D_Z, '-90 0 0');
     const shapes = DATA.land.map(p => new THREE.Shape(p.map(q => new THREE.Vector2(DX(q[0]), DN(q[1])))));
     F.object3D.add(new THREE.Mesh(new THREE.ShapeGeometry(shapes),
-      new THREE.MeshBasicMaterial({ color: COL.land, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })));
+      new THREE.MeshBasicMaterial({ color: COL.land, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide })));
     const W = (lon, lat, h) => V(DX(lon), DN(lat), h), shore = [], grid = [];
-    DATA.coast.forEach(function (run) { for (let i = 1; i < run.length; i++) shore.push(W(run[i - 1][0], run[i - 1][1], 0.001), W(run[i][0], run[i][1], 0.001)); });
-    lines(F, shore, '#7F93A8');
+    DATA.coast.forEach(function (run) { for (let i = 1; i < run.length; i++) shore.push(W(run[i - 1][0], run[i - 1][1], 0.0005), W(run[i][0], run[i][1], 0.0005)); });
+    lines(F, shore, '#A6B5C6');
     for (let lon = 95; lon <= 150; lon += 5) grid.push(W(lon, -14, 0), W(lon, 9, 0));
     for (let lat = -10; lat <= 5; lat += 5) grid.push(W(92, lat, 0), W(152, lat, 0));
     lines(F, grid, COL.faint);
-    // The area the earthquakes were taken from, 95-141 E, 11 S-6 N, as a dashed outline.
+
+    // Crisp background-removed Indonesia vector map outline (aligned to 95-141 E, 11 S-6 N)
     const bx = DATA.box;
+    const indoTex = new THREE.TextureLoader().load('indonesia_outline.png');
+    indoTex.colorSpace = THREE.SRGBColorSpace;
+    indoTex.anisotropy = 8;
+    const indoW = DX(bx[1]) - DX(bx[0]), indoH = DN(bx[3]) - DN(bx[2]);
+    const indoPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(indoW, indoH),
+      new THREE.MeshBasicMaterial({ map: indoTex, transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide })
+    );
+    indoPlane.position.set((DX(bx[0]) + DX(bx[1])) / 2, (DN(bx[2]) + DN(bx[3])) / 2, 0.003);
+    indoPlane.renderOrder = 5;
+    F.object3D.add(indoPlane);
+
+    // The area the earthquakes were taken from, 95-141 E, 11 S-6 N, as a dashed outline.
     lines(F, [W(bx[0], bx[2], 0.002), W(bx[1], bx[2], 0.002), W(bx[1], bx[2], 0.002), W(bx[1], bx[3], 0.002),
               W(bx[1], bx[3], 0.002), W(bx[0], bx[3], 0.002), W(bx[0], bx[3], 0.002), W(bx[0], bx[2], 0.002)], COL.muted, true);
     // M7+ marked where they struck, a ring on the surface.
     DATA.m7.forEach(function (e) {
-      const r = ring(F, DX(e.lon), DN(e.lat), 0.003, 0.028, 0.034, COL[e.cls]);
-      PLAY.m7.push({ object: r, year: e.year });
+      const r = ring(F, DX(e.lon), DN(e.lat), 0.004, 0.028, 0.034, COL[e.cls]);
+      PLAY.m7.push({ object: r, year: e.year, cls: e.cls, region: quakeRegion(e.lon, e.lat) });
     });
     const ell = new THREE.EllipseCurve(DX(124.05), DN(0.62), 3.05 * SD, 1.32 * SD).getPoints(64), seg = [];
-    for (let i = 1; i < ell.length; i++) seg.push(V(ell[i - 1].x, ell[i - 1].y, 0.004), V(ell[i].x, ell[i].y, 0.004));
+    for (let i = 1; i < ell.length; i++) seg.push(V(ell[i - 1].x, ell[i - 1].y, 0.0045), V(ell[i].x, ell[i].y, 0.0045));
     lines(F, seg, COL.cluster, true);
 
-    // Every earthquake as a ball at its place and depth; threads from the deeper ones up to where they struck.
-    PLAY.meshes.push({ mesh: discs(root, DATA.quakes.map(q => ({ x: DX(q[0]), y: DY(q[2]), z: DZ(q[1]), r: 0.006 + (q[3] - 5) * 0.004, color: COL[depthClass(q[2])] })), true),
-                       cum: cumulative(DATA.quakes) });
-    const deeper = DATA.quakes.filter(q => q[2] > 70), pos = [], colour = [], c = new THREE.Color();
-    deeper.forEach(function (q) {
-      c.set(COL[depthClass(q[2])]);
-      pos.push(DX(q[0]), LID, DZ(q[1]), DX(q[0]), DY(q[2]), DZ(q[1]));
-      colour.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    // Store root, build 3D Depth Slice Plane + Selection Ring + Diegetic Museum Console Podium
+    SCENE.root = root;
+
+    // Translucent 3D glass depth slicer plane inside the earth block
+    const sp = new THREE.Mesh(
+      new THREE.PlaneGeometry(D_W - 0.02, D_D - 0.02),
+      new THREE.MeshBasicMaterial({ color: '#1D4ED8', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sp.rotation.x = -Math.PI / 2;
+    sp.position.set(0, DY(70), D_Z);
+    sp.visible = false;
+    root.object3D.add(sp);
+    SCENE.slicePlane = sp;
+
+    // 3D Selection highlight sphere for clicked earthquake
+    const sr = new THREE.Mesh(
+      new THREE.SphereGeometry(0.032, 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#1D4ED8', wireframe: true })
+    );
+    sr.visible = false;
+    root.object3D.add(sr);
+    SCENE.selectRing = sr;
+
+    // Low, slim architectural museum control rail at floor apron (y = 0.14, z = s + 0.34, tilted -62 deg)
+    // Completely below the diorama sightline so initial view is 100% unobstructed!
+    const bar = child(root, '0 0.14 ' + (s + 0.36), '-62 0 0');
+    block(bar, 0, 0, -0.014, 2.38, 0.25, 0.018, '#E8EDF3');
+
+    SCENE.readoutTex = makeCanvasTex(1400, 64);
+    const rPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2, 0.095),
+      new THREE.MeshBasicMaterial({ map: SCENE.readoutTex.tex, transparent: true })
+    );
+    rPlane.position.set(0, 0.088, 0.002);
+    bar.object3D.add(rPlane);
+    drawReadout('Click a sphere to inspect');
+
+    const vrBtns = [
+      { id: 'all',     label: 'All',         x: -0.96, y: -0.032, w: 0.22, fn: () => { FILTER.depth = 'all'; applyFilters(); } },
+      { id: 's',       label: 'Shallow',     x: -0.68, y: -0.032, w: 0.28, sw: COL.s, fn: () => { FILTER.depth = FILTER.depth === 's' ? 'all' : 's'; applyFilters(); } },
+      { id: 'i',       label: 'Mid',         x: -0.39, y: -0.032, w: 0.24, sw: COL.i, fn: () => { FILTER.depth = FILTER.depth === 'i' ? 'all' : 'i'; applyFilters(); } },
+      { id: 'd',       label: 'Deep',        x: -0.11, y: -0.032, w: 0.25, sw: COL.d, fn: () => { FILTER.depth = FILTER.depth === 'd' ? 'all' : 'd'; applyFilters(); } },
+      { id: 'm7',      label: 'M7+',         x:  0.16, y: -0.032, w: 0.22, fn: () => { FILTER.mag = FILTER.mag === 7 ? 5 : 7; applyFilters(); } },
+      { id: 'slice',   label: 'Slice: Off',  x:  0.44, y: -0.032, w: 0.29, fn: () => { FILTER.sliceKm = FILTER.sliceKm === 0 ? 70 : (FILTER.sliceKm === 70 ? 300 : 0); applyFilters(); } },
+      { id: 'play',    label: 'Play 16–25',  x:  0.75, y: -0.032, w: 0.28, fn: () => { FILTER.playing = !FILTER.playing; if (FILTER.playing) { FILTER.playTime = 0; FILTER.year = DATA.year_list[0]; } applyFilters(); } },
+      { id: 'reset',   label: 'Reset',       x:  1.02, y: -0.032, w: 0.20, fn: () => { FILTER.depth = 'all'; FILTER.mag = 5; FILTER.region = 'all'; FILTER.year = 0; FILTER.threads = true; FILTER.playing = false; FILTER.sliceKm = 0; applyFilters(); } }
+    ];
+    vrBtns.forEach(function (b) {
+      const g = child(bar, b.x + ' ' + b.y + ' 0.002');
+      const ct = makeCanvasTex(Math.round(b.w * 900), 84);
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(b.w, 0.082),
+        new THREE.MeshBasicMaterial({ map: ct.tex, transparent: true, side: THREE.DoubleSide })
+      );
+      g.setObject3D('mesh', mesh);
+      g.classList.add('clickable');
+      g.addEventListener('mouseenter', () => { document.body.style.cursor = 'pointer'; });
+      g.addEventListener('mouseleave', () => { document.body.style.cursor = ''; });
+      g.addEventListener('click', b.fn);
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.addEventListener('click', b.fn);
+      document.getElementById('keys').appendChild(el);
+      SCENE.consoleBtns[b.id] = { ct, el, label: b.label, sw: b.sw };
     });
-    const tg = new THREE.BufferGeometry();
-    tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    tg.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
-    root.object3D.add(new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35 })));
-    PLAY.threads.push({ geometry: tg, cum: cumulative(deeper) });
+
+    applyFilters();
+    setTimeout(refreshRaycasters, 100);
 
     // Place names lie on the surface, each where it covers the fewest epicentres and no other name.
     const EM = 0.06, taken = [];
@@ -267,13 +613,64 @@
     });
   }
 
-  // ---------------------------------------------------------------- the words: free-standing captions, apart from the charts
-  // A caption is the question in a word or two, its answer as one big number, and two or three lines that say what it means.
+  // Balanced word wrap: never leaves a tiny orphan/widow word (like "E.") alone on the last line.
+  function wrapBalanced(str, max) {
+    const words = str.split(' ');
+    const lines = [];
+    let cur = '';
+    words.forEach(w => {
+      if (cur && (cur + ' ' + w).length > max) { lines.push(cur); cur = w; }
+      else cur = cur ? cur + ' ' + w : w;
+    });
+    if (cur) lines.push(cur);
+    // Rebalance if last line is a short widow (< 12 chars)
+    if (lines.length >= 2 && lines[lines.length - 1].length < 12) {
+      const prev = lines[lines.length - 2].split(' ');
+      if (prev.length > 2) {
+        const moved = prev.pop();
+        lines[lines.length - 2] = prev.join(' ');
+        lines[lines.length - 1] = moved + ' ' + lines[lines.length - 1];
+      }
+    }
+    return lines;
+  }
+
+  // Crisp high-DPI Plus Jakarta Sans caption card (replaces jagged A-Frame MSDF text and eliminates orphan wraps).
+  const CAPTION_LIST = [];
+  function drawCaption(c) {
+    const { canvas, ctx, tex } = c.ct;
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    ctx.fillStyle = COL.muted;
+    ctx.font = '700 40px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(c.title, 0, 12);
+
+    ctx.fillStyle = c.bigColor;
+    ctx.font = '700 132px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(c.big, 0, 68);
+
+    ctx.fillStyle = COL.ink;
+    ctx.font = '500 42px "Plus Jakarta Sans", system-ui, sans-serif';
+    const ls = wrapBalanced(c.text, 30);
+    ls.forEach((line, i) => ctx.fillText(line, 0, 226 + i * 56));
+    tex.needsUpdate = true;
+  }
+
   function caption(P, x, top, num, title, big, bigColor, text) {
-    label(P, title, x, top, 0.002, T.title, { align: 'left', baseline: 'top' });
-    label(P, big, x, top - 0.13, 0.002, 0.2, { align: 'left', baseline: 'top', color: bigColor });
-    const ls = wrap(text, 32);
-    label(P, ls.join('\n'), x, top - 0.36, 0.002, T.sub, { align: 'left', baseline: 'top', color: COL.ink });
+    const ct = makeCanvasTex(960, 480);
+    const c = { ct, title, big, bigColor, text };
+    CAPTION_LIST.push(c);
+    drawCaption(c);
+    const pw = 1.24, ph = 0.62;
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(pw, ph),
+      new THREE.MeshBasicMaterial({ map: ct.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    m.position.set(x + pw / 2, top - ph / 2, 0.002);
+    P.object3D.add(m);
   }
   // A group standing at (x, z), turned to face home.
   function facingHome(root, x, z) {
@@ -281,32 +678,21 @@
   }
 
   function buildCaptions(root) {
-    const top = DATA.regions[0], next = DATA.regions[1], cc = DATA.class_counts, d = DATA.deep_lon;
+    const top = DATA.regions[0], cc = DATA.class_counts, d = DATA.deep_lon;
     caption(facingHome(root, -1.8, -1.26), -0.45, 1.7, '1', 'WHERE', Math.round(100 * top.total / DATA.n) + '%', COL.s,
-            'of the strong earthquakes hit the ' + top.name + ': ' + top.total + ' of ' + fmt(DATA.n) + '. Next is ' + next.name + ', ' + Math.round(100 * next.total / DATA.n) + '%.');
+            'in ' + top.name + ': ' + top.total + ' of ' + fmt(DATA.n) + '.');
     caption(facingHome(root, 1.8, -1.26), -0.45, 1.7, '2', 'HOW DEEP', Math.round(100 * cc.d / DATA.n) + '%', COL.d,
-            'were deeper than 300 km (' + cc.d + '), all under ' + Math.floor(d[0]) + '-' + Math.ceil(d[1]) + ' E: look down into the block.');
+            'deeper than 300\u00A0km, all at ' + Math.floor(d[0]) + '° to ' + Math.ceil(d[1]) + '°E.');
 
-    // Title and key float above the far side of the box.
-    const P = child(root, '0 0 -2.9');
-    label(P, 'Strong earthquakes (M5+) in and around Indonesia', 0, 1.74, 0, T.title, { baseline: 'top' });
-    PLAY.year = label(P, '2016-2025', -0.55, 1.61, 0, T.sub, { align: 'right', baseline: 'top' });
-    PLAY.sub = label(P, 'all ' + fmt(DATA.n) + ' earthquakes', -0.45, 1.61, 0, T.sub, { align: 'left', baseline: 'top', color: COL.muted });
-    const key = [['s', 'Shallow 0-70 km'], ['i', 'Intermediate 70-300 km'], ['d', 'Deep over 300 km']];
-    let x = -1.25;
-    key.forEach(function (c) {
-      discs(P, [{ x: x + 0.02, y: 1.45, z: 0.002, r: 0.022, color: COL[c[0]] }]);
-      label(P, c[1], x + 0.06, 1.45, 0, T.label, { align: 'left' });
-      x += 0.12 + c[1].length * T.label * CH;
-    });
-    [5, 6].forEach(function (m) {
-      discs(P, [{ x: x + 0.02, y: 1.45, z: 0.002, r: dotSize(m) * 2, color: COL.muted }]);
-      label(P, 'M' + m, x + 0.05, 1.45, 0, T.label, { align: 'left' });
-      x += 0.2;
-    });
-    m7Symbol(P, x + 0.02, 1.45, 0.002, dotSize(7.3) * 2, COL.muted);
-    label(P, 'M7+', x + 0.07, 1.45, 0, T.label, { align: 'left' });
-    label(P, 'Each ball is one earthquake, under the place it struck, at its depth.   Bigger ball = stronger.', 0, 1.35, 0, T.label, { color: COL.muted });
+    // Crisp high-DPI Plus Jakarta Sans title & key floating cleanly above the far side of the box.
+    const P = child(root, '0 1.48 -2.9');
+    SCENE.headerTex = makeCanvasTex(2048, 280);
+    const hMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.15, 0.43),
+      new THREE.MeshBasicMaterial({ map: SCENE.headerTex.tex, transparent: true, depthWrite: false })
+    );
+    P.object3D.add(hMesh);
+    drawHeader(DATA.year_list[0] + '–' + DATA.year_list[DATA.year_list.length - 1]);
   }
 
   // A solid bar: a box w x h x depth, its bottom-left-front corner logic left to the caller (centre given).
@@ -336,22 +722,30 @@
     });
     lines(L, [new THREE.Vector3(BX(0) - 0.15, base + mean * k, 0.1), new THREE.Vector3(BX(9) + 0.15, base + mean * k, 0.1)], COL.ink, true);
     label(L, 'mean ' + Math.round(mean), BX(9) + 0.2, base + mean * k, 0.1, T.label, { align: 'left', color: COL.muted });
+    // Clear legend directly above the bars so viewers immediately know what red and grey mean
+    const legY = base + 1.54;
+    rect(L, -0.82, legY, 0.08, 0.075, 0.075, COL.i);
+    label(L, reg.name, -0.75, legY, 0.085, T.label, { align: 'left', color: COL.ink });
+    rect(L, 0.28, legY, 0.08, 0.075, 0.075, COL.bar);
+    label(L, 'Rest of Indonesia', 0.35, legY, 0.085, T.label, { align: 'left', color: COL.muted });
+
     // A small bar on the plinth under the year the box is replaying.
     PLAY.marker = rect(L, BX(0), base - 0.16, 0.205, 0.17, 0.025, COL.ink);
     PLAY.barX = BX;
     caption(L, -2.75, 2.0, '3', 'WHEN', '+' + Math.round(100 * (totals[peak] - mean) / mean) + '%', COL.ink,
-            'in ' + years[peak] + ': ' + totals[peak] + ' earthquakes against a 10-year mean of ' + Math.round(mean) + '. In red, the ' + reg.name + ': ' + reg.years[peak] + ' that year against ' + Math.round(regMean) + ' usually.');
+            'above average in ' + years[peak] + ': ' + totals[peak] + ' vs ' + Math.round(mean) + '.');
   }
 
   // ---------------------------------------------------------------- stop 4, right: one beam per M7+ (Q4)
-  // Seen from stop 4 facing east. Each beam is how many M5+ followed within 100 km in 30 days; shallowest at the top.
+  // Seen from stop 4 facing east. Sorted from most aftershocks to fewest, proving shallow M7+ trigger far more.
   function buildAfter(root) {
     const R = child(root, '3.4 0 -0.35', '0 -90 0');
-    const g = DATA.groups, most = Math.max.apply(null, DATA.m7.map(e => e.after)), LEN = 1.3, ROW = 0.085;
+    const g = DATA.groups, sortedM7 = DATA.m7.slice().sort((a, b) => b.after - a.after || a.depth - b.depth);
+    const most = Math.max.apply(null, sortedM7.map(e => e.after)), LEN = 1.3, ROW = 0.085;
+    label(R, 'Aftershocks within 100 km in 30 days', 0, 1.90, 0.04, T.label, { align: 'left', color: COL.muted });
     let y = 1.75;
-    DATA.m7.forEach(function (e, i) {
-      if (i && DATA.m7[i - 1].cls !== e.cls) y -= ROW * 0.5;
-      label(R, e.name + " '" + String(e.year).slice(2) + ' (' + e.depth + ' km)', -0.05, y, 0.04, T.label, { align: 'right' });
+    sortedM7.forEach(function (e) {
+      label(R, e.name + " '" + String(e.year).slice(2) + ' · ' + e.depth + ' km', -0.05, y, 0.04, T.label, { align: 'right' });
       const w = e.after / most * LEN;
       if (w > 0) block(R, w / 2, y, 0, w, ROW * 0.62, 0.06, COL[e.cls]);
       label(R, String(e.after), w + 0.04, y, 0.04, T.label, { align: 'left' });
@@ -359,7 +753,7 @@
     });
     lines(R, [new THREE.Vector3(0, 1.75 + ROW / 2, 0.04), new THREE.Vector3(0, y + ROW / 2, 0.04)], COL.line);
     caption(R, LEN + 0.5, 2.0, '4', 'WHAT FOLLOWS', String(Math.round(10 * g.s.median_after / g.d.median_after) / 10) + 'x', COL.ink,
-            'more M5+ within ' + DATA.near_km + ' km in the next ' + DATA.window_days + ' days after a shallow M7+ than after a deep one (median ' + g.s.median_after + ' vs ' + g.d.median_after + ').');
+            'more aftershocks after a shallow M7+ than a deep one.');
   }
 
   AFRAME.registerComponent('quake-room', {
@@ -369,16 +763,14 @@
       buildCaptions(this.el);
       buildYears(this.el);
       buildAfter(this.el);
-      showTime(0);
+      applyFilters();
     },
-    tick: function (time) {
-      // On a screen, start looking 25 deg down into the block; a headset ignores this and follows the head.
+    tick: function (time, dtMs) {
+      // On a screen, start looking directly at the title + diorama (clean -10 deg pitch, zero obstruction).
       if (!this.pitched) {
         const lc = document.querySelector('[look-controls]').components['look-controls'];
         if (lc && lc.pitchObject) {
-          // Look down just far enough that the title stays at the top edge: half the vertical view, less 4 deg.
-          const v = Math.max(35, Math.min(100, 2 * Math.atan(Math.tan(45 * DEG) * window.innerHeight / window.innerWidth) / DEG));
-          lc.pitchObject.rotation.x = -Math.min(30, Math.max(15, v / 2 - 4)) * DEG;
+          lc.pitchObject.rotation.x = -10 * DEG;
           this.pitched = true;
         }
       }
@@ -390,17 +782,40 @@
         const v = 2 * Math.atan(Math.tan(45 * DEG) / aspect) / DEG;
         document.querySelector('[camera]').setAttribute('camera', 'fov', Math.max(35, Math.min(100, v)));
       }
-      showTime(time / 1000);
+      showTime(Math.min(0.1, dtMs / 1000));
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', function () {
+    const sc = document.querySelector('a-scene');
+    if (sc) {
+      sc.addEventListener('enter-vr', () => document.body.classList.add('in-vr'));
+      sc.addEventListener('exit-vr', () => document.body.classList.remove('in-vr'));
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        const yText = FILTER.year > 0 ? String(FILTER.year) : (DATA.year_list[0] + '–' + DATA.year_list[DATA.year_list.length - 1]);
+        drawHeader(yText);
+        CAPTION_LIST.forEach(drawCaption);
+        syncConsole();
+      });
     }
   });
   </script>
 </head>
 <body>
-  <a-scene background="color: #F7F8FA" renderer="colorManagement: true; antialias: true">
+  <a id="back-pill" href="../../index.html">← Dashboard 2D</a>
+  <h1 class="sr">Strong earthquakes around Indonesia, 2016–2025: immersive view</h1>
+  <p id="fail" role="alert">The 3D view could not load (A-Frame needs an internet connection). The 2D dashboard works offline.</p>
+  <div id="keys" role="group" aria-label="Scene filters"></div>
+
+  <a-scene background="color: #F4F6F9" renderer="colorManagement: true; antialias: true" cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable">
 
     <!-- HOME POSITION: the origin, eyes at 1.6 m, facing -Z (north), 1.3 m from the box. fov 58 is for the desktop view only; a headset uses its own. -->
     <a-entity id="home" position="0 0 0">
       <a-entity camera="fov: 58" look-controls="reverseMouseDrag: true" wasd-controls="acceleration: 20" position="0 1.6 0"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 8; lineColor: #1D4ED8"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 8; lineColor: #1D4ED8"></a-entity>
     </a-entity>
 
     <a-ring rotation="-90 0 0" position="0 0.01 0" radius-inner="0.25" radius-outer="0.3" color="#141A22"></a-ring>

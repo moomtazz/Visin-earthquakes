@@ -86,6 +86,15 @@ def main():
     e = e.iloc[0]
     out.append(f"**{id_date(e.wib)}, {e.wib:%H:%M} WIB** (M{e.mag:g}, {e.depth:.0f} km deep).")
 
+    section("VR1 · Where the deep earthquakes are (deeper than 300 km)")
+    deep = df[df.depth > 300]
+    out.append(f"{len(deep)} earthquakes, all between {deep.longitude.min():.1f} and {deep.longitude.max():.1f}°E "
+               f"and {deep.latitude.min():.1f} and {deep.latitude.max():.1f}°N.")
+    out.append("")
+    bands = [(108, 115, "Java Sea, north of Java and Bali"), (115, 125, "Flores Sea"), (125, 130, "Banda Sea")]
+    table(["Longitude", "Under", "Earthquakes"],
+          [(f"{a}-{b}°E", name, int(((deep.longitude >= a) & (deep.longitude < b)).sum())) for a, b, name in bands])
+
     path = os.path.join(ROOT, "evaluation", "ANSWER_KEY.md")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(out).replace("\n\n\n", "\n\n") + "\n")

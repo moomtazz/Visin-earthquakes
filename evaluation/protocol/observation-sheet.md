@@ -1,6 +1,6 @@
 # Lembar observasi
 
-Satu lembar per peserta. **Tanpa nama.** Pindahkan ke `../data/*.csv` pada hari yang sama.
+Satu lembar per peserta. **Tanpa nama.** Yang dipakai saat sesi: Google Sheet tim (sheet Sesi dan Tugas), dengan kolom yang sama. Lembar ini cadangan kalau tidak ada internet. Pindahkan ke `../data/*.csv` pada hari yang sama.
 
 ```
 session_id  S__ / P__     ronde  pilot / 1 / 2     tanggal ____-__-__   mulai __:__ WIB
@@ -26,6 +26,7 @@ cara datang ............. dicegat / diajak
 | V5 | 90 | | | | | | |
 | V6 | 90 | | | | | | |
 | V2b | 120 | | | | | | |
+| VR1 | 90 | | | | | | |
 
 Tanda: `gave up` · `helped` · `prior knowledge` · `interrupted` · `other route: …`
 
@@ -34,4 +35,4 @@ Paling membingungkan: __________________________________________________________
 Satu hal yang akan diubah: _____________________________________________________
 ```
 
-Sebelum peserta pergi: [ ] 7 waktu terisi   [ ] 7 SEQ terisi
+Sebelum peserta pergi: [ ] 8 waktu terisi   [ ] 8 SEQ terisi

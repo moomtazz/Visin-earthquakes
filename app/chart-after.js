@@ -4,7 +4,7 @@
   const NAMES = 178;                                           // room for the names; a click on a name counts too
   window.afterSpec = (T, values, rows) => ({
     $schema: "https://vega.github.io/schema/vega-lite/v5.json",
-    width: "container", height: rows.length * 26, autosize: { type: "fit-x", contains: "padding" },
+    width: "container", height: rows.length * 23, autosize: { type: "fit-x", contains: "padding" },
     data: { values: rows },
     params: params(values),
     encoding: { y: { field: "label", type: "nominal", sort: null, title: null, scale: { paddingInner: .3 },

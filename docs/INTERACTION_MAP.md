@@ -22,9 +22,9 @@ L1 to L4 were stated in our Assignment 2 report. L5 to L9 were found on 14 Decem
 
 ## 2. Interaction map
 
-Four techniques plus one non-visual path. Each one exists because a task needs it.
+Four techniques in the dashboard, one in the 3D / VR view, and one non-visual path. Each one exists because a task needs it.
 
-The tasks V1 to V6 are the questions a viewer can answer; V2b is V2 without mouse or touch. V1 (where do most earthquakes happen?) needs no interaction: the four headline numbers and the map answer it.
+The tasks V1 to V6 are the questions a viewer can answer; V2b is V2 without mouse or touch; VR1 is asked in the 3D / VR view. The wording of each task is in `evaluation/PLAN.md`, section 5.1. V1 (where do most earthquakes happen?) needs no interaction: the four headline numbers and the map answer it.
 
 | # | Technique | What the reader does | Limit | Reader question | Task | Ware |
 |---|---|---|---|---|---|---|
@@ -32,6 +32,7 @@ The tasks V1 to V6 are the questions a viewer can answer; V2b is V2 without mous
 | I2 | Brushing and linking | Choose a region or a year, in the menus or on the bars: the map and the cross-section keep only that selection in colour, the year chart shows that region's share, and a chosen year sets every region against its own average. | L3, L5 | Q2, Q3 | V3, V4 | Ch. 10; Ch. 5 for the highlight |
 | I3 | Search by place | Type or pick a city: the map zooms to a 100 km circle, with the count, the years and a list. | L2 | Q1 | V2 | Ch. 10, Ch. 11 |
 | I4 | Select one M7+ | Choose a bar, or the earthquake in the menu: the map zooms to it and shows what followed within 100 km and 30 days, with the strongest one named. | L1 | Q4 | V5 | Ch. 10 |
+| VR | Filter in the 3D / VR view | Choose Shallow, Intermediate or Deep: only those earthquakes stay in the scene. Added by Kayla on 15 December 2026. | L3 | Q2 | VR1 | Ch. 10 |
 | N1 | Non-visual, non-touch path | Every control works by keyboard alone, the list of earthquakes is the keyboard route to one dot, and each selection produces one plain sentence that is read aloud (button) and sent to screen readers (`aria-live`). | L2 | All | V2b | Ch. 9 |
 
 The chapter numbers follow the 4th edition (2020). The Encoding Lead must check each one against the book before the report cites it.

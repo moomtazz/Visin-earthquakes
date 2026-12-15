@@ -2,8 +2,27 @@
 (async function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const NOTHING = { year: 0, region: "", city: "", main: -1, quake: -1 };
+  const NOTHING = { year: 0, region: "", city: "", main: -1, quake: -1, depthCls: "", magBand: 0, density: 0, story: -1 };
   const state = { lang: new URLSearchParams(location.search).get("lang") === "en" ? "en" : "id", ...NOTHING };
+  let manualZoom = false;
+
+  // Gentle Web Audio seismic chime when selecting an earthquake (pitch = depth, loudness = magnitude)
+  let audioCtx = null;
+  function chime(q) {
+    if (!q) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const normD = Math.min(1, Math.max(0, q.depth / 650));
+      osc.type = q.mag >= 7 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(560 * Math.pow(0.22, normD), now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(Math.min(0.14, 0.04 + (q.mag - 5) * 0.04), now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.35);
+      osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.38);
+    } catch (e) {}
+  }
   const views = {};
 
   // ---------------------------------------------------------------- data
@@ -37,14 +56,21 @@
   function near(q, f = focus()) {
     return !f.place || (q.time >= f.from && q.time <= f.to && distance({ lat: f.cLat, lon: f.cLon }, q) <= DATA.nearKm);
   }
+  function magMatch(q) {
+    return !state.magBand || (state.magBand === 5 && q.mag < 6) || (state.magBand === 6 && q.mag >= 6 && q.mag < 7) || (state.magBand === 7 && q.mag >= 7);
+  }
   function chosen() {
     const f = focus();
-    return quakes.filter((q) => (!state.year || q.year === state.year) && (!state.region || q.region === state.region) && near(q, f));
+    return quakes.filter((q) => (!state.year || q.year === state.year)
+      && (!state.region || q.region === state.region)
+      && (!state.depthCls || q.cls === state.depthCls)
+      && magMatch(q)
+      && near(q, f));
   }
   const redRegion = () => (state.city ? "" : state.region || regions[0].key);      // with nothing chosen, the year chart marks the busiest region
   function values(id) {
-    const { year, region, city, quake } = state, f = focus();
-    if (id === "map" || id === "depth") return { year, region, ...f, city, quake, hover: -1, ...VIEW };
+    const { year, region, city, quake, depthCls, magBand, density } = state, f = focus();
+    if (id === "map" || id === "depth") return { year, region, depthCls, magBand, density, ...f, city, quake, hover: -1, ...VIEW };
     if (id === "regions") return { year, region: redRegion() };
     if (id === "after") return { main: state.main };
     if (state.main >= 0) f.place = 0;                          // an M7+ has no years to compare, so the year chart stays whole
@@ -61,33 +87,41 @@
   const clock = (q) => wib(q, { hour: "2-digit", minute: "2-digit" }) + " " + T.zone;
 
   function sentence(list) {
-    const { year, region, city } = state, main = mains.find((e) => e.q.id === state.main);
+    const { year, region, city, depthCls, magBand } = state, main = mains.find((e) => e.q.id === state.main);
+    const extras = [];
+    if (depthCls) extras.push(T.depths[depthCls]);
+    if (magBand) extras.push(T.mags[magBand]);
+    const suffix = T.filterSuffix(extras);
     if (main) {
       const { q, after } = main;
-      return T.answerMain(num(q.mag, 1), T.place(q.place), day(q), after.length) + (after.length ? " " + T.strongestAfter(num(most(after, "mag").mag, 1)) : "");
+      return T.answerMain(num(q.mag, 1), T.place(q.place), day(q), after.length) + (after.length ? " " + T.strongestAfter(num(most(after, "mag").mag, 1)) : "") + suffix;
     }
     if (city) {
       const words = [T.answerCity(city, year, num(list.length), num(quakes.filter((q) => near(q)).length / years.length))];
       if (list.length) { const q = most(list, "mag"); words.push(T.strongest(num(q.mag, 1), T.place(q.place), day(q))); } else words.push(T.none);
       const { cLat, cLon } = focus(), [x0, x1, y0, y1] = DATA.box, c = { lat: cLat, lon: cLon };
       if ([{ lat: cLat, lon: x0 }, { lat: cLat, lon: x1 }, { lat: y0, lon: cLon }, { lat: y1, lon: cLon }].some((edge) => distance(c, edge) < DATA.nearKm)) words.push(T.edge);
-      return words.join(" ");
+      return words.join(" ") + suffix;
     }
-    if (region) return T.answerRegion(T.regions[region], year, num(list.length), num(regions.find((r) => r.key === region).n / years.length), num(most(list, "depth").depth, 0));
-    if (!year) return T.answerAll;
+    if (region) return T.answerRegion(T.regions[region], year, num(list.length), num(regions.find((r) => r.key === region).n / years.length), list.length ? num(most(list, "depth").depth, 0) : "0") + suffix;
+    if (!year) return (extras.length ? `${num(list.length)} gempa.${suffix}` : T.answerAll);
     const top = regions.map((r) => ({ ...r, v: count((q) => q.region === r.key && q.year === year), mean: r.n / years.length }))
       .reduce((a, b) => (b.v - b.mean > a.v - a.mean ? b : a));
-    return T.answerYear(year, num(list.length), T.regions[top.key], top.v, num(top.mean));
+    return T.answerYear(year, num(list.length), T.regions[top.key], top.v, num(top.mean)) + suffix;
   }
   function describe() {
     const { year, region, city } = state, q = byId.get(state.quake), list = chosen();
     $("year").value = year; $("region").value = region; $("city").value = city; $("main").value = state.main;
     $("reset").disabled = !Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]);
+    document.querySelectorAll("#legend button[data-depth]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.depth === state.depthCls)));
+    document.querySelectorAll("#legend button[data-mag]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.mag === state.magBand)));
+    document.querySelectorAll("#storySteps button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === state.story)));
+    syncMapUi();
     const average = num(values("years").average);
     $("yearsTitle").textContent = T.yearsTitle(city);
     $("yearsSub").textContent = city ? T.yearsSubCity(city, average) : T.yearsSub(T.regions[redRegion()], average);
     $("regionsTitle").textContent = T.regionsTitle(year); $("regionsSub").textContent = T.regionsSub(year);
-    $("afterSub").textContent = T.afterSub(num(middle("s")), num(middle("d")));
+    $("afterSub").textContent = T.afterSub;
     $("answer").textContent = sentence(list);
     $("quake").textContent = q ? T.quake(num(q.mag, 1), T.place(q.place), `${day(q)}, ${clock(q)}`, num(q.depth, 0)) : "";
     $("map").setAttribute("aria-label", T.mapLabel(num(list.length))); $("depth").setAttribute("aria-label", T.depthLabel(num(list.length)));
@@ -105,7 +139,7 @@
     $("cols").innerHTML = T.cols.map((c, i) => `<th scope="col"${i ? ' class="n"' : ""}>${c}</th>`).join("");
     $("rows").innerHTML = [...list].sort(ORDERS[sorted]).slice(0, shown).map((q) =>
       `<tr><td><button type="button" data-quake="${q.id}" aria-pressed="${q.id === state.quake}">${day(q)}</button> <span>${T.place(q.place)}</span></td>`
-      + `<td class="n">${num(q.mag, 1)}</td><td class="n">${num(q.depth, 0)} km</td></tr>`).join("");
+      + `<td class="n">${num(q.mag, 1)}</td><td class="n"><i class="depth-dot" style="background:${COLOR[q.cls]}"></i>${num(q.depth, 0)} km</td></tr>`).join("");
     $("more").hidden = shown >= list.length;
     const again = focused && $("rows").querySelector(`[data-quake="${focused}"]`);
     if (again) again.focus({ preventScroll: true });
@@ -128,18 +162,22 @@
   // ---------------------------------------------------------------- selection
   // A region, a city and an M7+ each answer "where", so choosing one replaces the others. A year can be added to a region or a city.
   function set(change) {
+    if (!("story" in change)) state.story = -1;
     if (change.region) state.city = "";
     if (change.city) state.region = "";
     if (change.region || change.city || change.year) state.main = -1;
-    if (change.main >= 0) Object.assign(state, NOTHING);
+    if (change.main >= 0) Object.assign(state, NOTHING, { story: state.story });
     hush();
     if (!("quake" in change)) shown = 10;
     Object.assign(state, change);
     const q = byId.get(state.quake);
     if (q && !chosen().includes(q)) state.quake = -1;          // never keep an earthquake selected that is greyed out
+    if ("quake" in change && state.quake >= 0) chime(byId.get(state.quake));
     describe();
     for (const id of Object.keys(views)) update(id, values(id));
-    tips(); travel();
+    const shouldTravel = ("city" in change) || ("main" in change) || (!Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]));
+    if (shouldTravel) { manualZoom = false; travel(); }
+    tips();
   }
   function update(id, changes) {
     for (const [name, value] of Object.entries(changes)) views[id].signal(name, value);
@@ -148,11 +186,44 @@
 
   // Move the map and the cross-section together to the chosen point, or back to the whole map.
   let frame = 0;
+  // Map zoom, pan and drag-box highlight (synchronized with depth cross-section)
+  function clampView(lon0, lat1, span) {
+    const [x0, x1, y0, y1] = DATA.box;
+    const s = Math.min(FULL.span, Math.max(2.5, span));
+    const tall = s * RATIO;
+    return {
+      lon0: Math.min(Math.max(lon0, x0), x1 - s),
+      lat1: Math.min(Math.max(lat1, y0 + tall), y1),
+      span: s,
+    };
+  }
+  function syncMapUi() {
+    const zoomed = VIEW.span < FULL.span - 0.15;
+    $("zoomReset").disabled = !zoomed;
+    $("zoomOut").disabled = !zoomed;
+    $("zoomIn").disabled = VIEW.span <= 2.6;
+    $("map").classList.toggle("can-pan", zoomed);
+    $("densityBtn").setAttribute("aria-pressed", String(state.density === 1));
+    $("densityBtn").textContent = state.density === 1 ? T.densityActive : T.densityMode;
+  }
+  async function applyView(next) {
+    cancelAnimationFrame(frame);
+    Object.assign(VIEW, clampView(next.lon0, next.lat1, next.span));
+    manualZoom = VIEW.span < FULL.span - 0.15;
+    syncMapUi();
+    await Promise.all(["map", "depth"].map((id) => views[id] && update(id, VIEW)));
+    tips();
+  }
+  function zoomAt(factor, cx = VIEW.lon0 + VIEW.span / 2, cy = VIEW.lat1 - (VIEW.span * RATIO) / 2) {
+    const newSpan = Math.min(FULL.span, Math.max(2.5, VIEW.span * factor));
+    const rx = (cx - VIEW.lon0) / VIEW.span;
+    const ry = (VIEW.lat1 - cy) / (VIEW.span * RATIO);
+    applyView({ lon0: cx - rx * newSpan, lat1: cy + ry * newSpan * RATIO, span: newSpan });
+  }
   function target() {
     const f = focus(), span = 8;
     if (!f.place) return FULL;
-    const [x0, x1, y0, y1] = DATA.box, tall = span * RATIO, clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-    return { lon0: clamp(f.cLon - span / 2, x0, x1 - span), lat1: clamp(f.cLat + tall / 2, y0 + tall, y1), span };
+    return clampView(f.cLon - span / 2, f.cLat + (span * RATIO) / 2, span);
   }
   function travel() {
     cancelAnimationFrame(frame);
@@ -161,8 +232,8 @@
     const step = async (now) => {
       const k = still ? 1 : Math.min(1, Math.max(0, (now - start) / 450)), e = 1 - (1 - k) ** 3;
       for (const key of Object.keys(to)) VIEW[key] = k === 1 ? to[key] : from[key] + (to[key] - from[key]) * e;
-      await Promise.all(["map", "depth"].map((id) => update(id, VIEW)));
-      tips();
+      await Promise.all(["map", "depth"].map((id) => views[id] && update(id, VIEW)));
+      syncMapUi(); tips();
       if (k < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
@@ -185,14 +256,21 @@
     $("city").placeholder = T.cityHint; $("cities").setAttribute("aria-label", T.city);
     $("year").innerHTML = `<option value="0">${T.allYears}</option>` + years.map((y) => `<option>${y}</option>`).join("");
     $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]}</option>`).join("");
-    const dot = (size, color, label) => `<li><i style="width:${size}px;height:${size}px;background:${color}"></i>${label}</li>`;
+    const dotBtn = (size, color, label, attr) => `<button type="button" ${attr} aria-pressed="false"><i style="width:${size}px;height:${size}px;background:${color}"></i>${label}</button>`;
     $("main").innerHTML = `<option value="-1">${T.noMain}</option>` + mains.map((e) => e.q).sort((a, b) => b.time - a.time)
       .map((q) => `<option value="${q.id}">${wib(q, { day: "numeric", month: "short", year: "numeric" })}, ${T.short(q.place)}, M${num(q.mag, 1)}</option>`).join("");
-    $("legend").innerHTML = ["s", "i", "d"].map((c) => dot(12, COLOR[c], T.depths[c])).join("")
-      + [5, 6, 7].map((m) => dot(Math.round(3.6 + (m - 5) * 2.8), COLOR.muted, m === 7 ? T.ringed : "M" + m)).join("");
+    $("legend").innerHTML =
+      `<li class="leg-group"><span class="leg-title">${T.legDepth}</span>`
+        + ["s", "i", "d"].map((c) => dotBtn(11, COLOR[c], T.depths[c], `data-depth="${c}"`)).join("") + `</li>`
+      + `<li class="leg-group"><span class="leg-title">${T.legMag}</span>`
+        + [5, 6, 7].map((m) => dotBtn(Math.round(5 + (m - 5) * 3), COLOR.muted, T.mags[m], `data-mag="${m}"`)).join("") + `</li>`;
+    $("storySteps").innerHTML = T.stories.map((label, i) => `<button type="button" data-story="${i}" aria-pressed="${i === state.story}">${label}</button>`).join("");
+    for (const id of ["zoomIn", "zoomOut"]) { $(id).title = T[id]; $(id).setAttribute("aria-label", T[id]); }
+    document.querySelector(".map-tools").setAttribute("aria-label", T.mapTools);
+    document.querySelector(".story-bar").setAttribute("aria-label", T.storyLabel);
     describe();
     const deep = quakes.filter((q) => q.cls === "d").map((q) => q.lon), west = Math.floor(Math.min(...deep)), east = Math.ceil(Math.max(...deep));
-    facts(deep.length, west, east);
+    facts(deep.length);
     await draw("map", mapSpec(T, values("map"), $("map").clientWidth), "canvas");
     await draw("depth", depthSpec(T, values("depth"), $("depth").clientWidth, [west, east]), "canvas");
     (await draw("years", yearsSpec(T, values("years")), "svg")).addEventListener("click", (event, item) => {
@@ -203,8 +281,9 @@
       const region = item && item.datum && item.datum.region;
       if (region) set({ region: region === state.region ? "" : region });
     });
-    const rows = mains.map(({ q, after }) => ({ id: q.id, cls: q.cls, n: after.length, deep: num(q.depth, 0) + " km", title: `M${num(q.mag, 1)}, ${day(q)}`,
-      label: `${T.short(q.place)} \u2019${String(q.year).slice(2)} · ${num(q.depth, 0)} km` }));
+    const rows = mains.map(({ q, after }) => ({ id: q.id, cls: q.cls, n: after.length, depth: q.depth, deep: num(q.depth, 0) + " km", title: `M${num(q.mag, 1)}, ${day(q)}`,
+      label: `${T.short(q.place)} \u2019${String(q.year).slice(2)} · ${num(q.depth, 0)} km` }))
+      .sort((a, b) => b.n - a.n || a.depth - b.depth);
     (await draw("after", afterSpec(T, values("after"), rows), "svg")).addEventListener("click", (event, item) => {
       const main = item && item.datum && item.datum.id;
       if (main === undefined) return;
@@ -214,16 +293,16 @@
     tips();
   }
   // The four headline numbers of the Assignment 2 dashboard. They describe all the data, so they do not follow the selection.
-  function facts(deep, west, east) {
-    const percent = (v) => num(100 * v, 0) + "%", [first, second] = regions, mean = quakes.length / years.length;
+  function facts(deep) {
+    const percent = (v) => num(100 * v, 0) + "%", [first] = regions, mean = quakes.length / years.length;
     const busy = most(years.map((year) => ({ year, n: count((q) => q.year === year) })), "n"), s = middle("s"), d = middle("d");
     $("facts").setAttribute("aria-label", T.facts);
     $("facts").innerHTML = [
-      [percent(first.n / quakes.length), T.fact1(T.regions[first.key]), T.fact1b(first.n, num(quakes.length), T.regions[second.key], percent(second.n / quakes.length))],
-      [percent(deep / quakes.length), T.fact2, T.fact2b(deep, west, east)],
-      ["+" + percent(busy.n / mean - 1), T.fact3(busy.year), T.fact3b(busy.n, num(mean))],
-      [num(s / d) + "×", T.fact4, T.fact4b(num(s), num(d))],
-    ].map(([big, what, detail]) => `<li><b>${big}</b><span>${what}</span><p class="muted">${detail}</p></li>`).join("");
+      [percent(first.n / quakes.length), T.fact1(T.regions[first.key])],
+      [percent(deep / quakes.length), T.fact2],
+      ["+" + percent(busy.n / mean - 1), T.fact3(busy.year)],
+      [num(s / d) + "×", T.fact4],
+    ].map(([big, what]) => `<li><b>${big}</b><span>${what}</span></li>`).join("");
   }
   // The bars of the M7+ can sit far below the map, so bring the sentence and the map back into view.
   function showMap() {
@@ -268,10 +347,44 @@
     for (const plot of Object.keys(PLOTS)) update(plot, { hover });
     tips();
   }
+  // Drag-to-pan (when zoomed) + Double-click zoom on #map
+  let drag = null, suppressClick = false;
+  $("map").addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !views.map || VIEW.span >= FULL.span - 0.15) return;
+    const box = $("map").getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
+    drag = { x0: x, y0: y, startView: { ...VIEW }, moved: false };
+    $("map").setPointerCapture(event.pointerId);
+    $("map").classList.add("panning");
+  });
+  $("map").addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const box = $("map").getBoundingClientRect();
+    const x = event.clientX - box.left, y = event.clientY - box.top;
+    if (Math.hypot(x - drag.x0, y - drag.y0) > 4) drag.moved = true;
+    if (drag.moved) {
+      const w = views.map.width();
+      const dLon = (drag.x0 - x) * drag.startView.span / w;
+      const dLat = (y - drag.y0) * drag.startView.span / w;
+      applyView({ lon0: drag.startView.lon0 + dLon, lat1: drag.startView.lat1 + dLat, span: drag.startView.span });
+    }
+  });
+  $("map").addEventListener("pointerup", () => {
+    if (!drag) return;
+    const moved = drag.moved; drag = null;
+    $("map").classList.remove("panning");
+    if (moved) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+  });
+  $("map").addEventListener("dblclick", (event) => {
+    if (!views.map) return;
+    const box = $("map").getBoundingClientRect(), p = MAP.fromPixel(event.clientX - box.left, event.clientY - box.top, views.map.width());
+    zoomAt(0.55, p.lon, p.lat);
+  });
+
   for (const id of Object.keys(PLOTS)) {
-    $(id).addEventListener("pointermove", (event) => { if (event.pointerType !== "touch") point(id, nearest(id, event)); });
-    $(id).addEventListener("pointerleave", () => point(id, -1));
+    $(id).addEventListener("pointermove", (event) => { if (!drag && event.pointerType !== "touch") point(id, nearest(id, event)); });
+    $(id).addEventListener("pointerleave", () => { if (!drag) point(id, -1); });
     $(id).addEventListener("click", (event) => {
+      if (suppressClick) return;
       const quake = nearest(id, event);
       hover = -1; over = id;
       set({ quake: quake === state.quake ? -1 : quake });
@@ -338,8 +451,38 @@
   $("year").onchange = (event) => set({ year: +event.target.value });
   $("region").onchange = (event) => set({ region: event.target.value });
   $("main").onchange = (event) => set({ main: +event.target.value });
-  $("reset").onclick = () => { set({ ...NOTHING }); $("year").focus(); };          // this button is now disabled, so the focus has to go somewhere
+  $("reset").onclick = () => { set({ ...NOTHING }); $("year").focus(); };
   $("lang").onclick = () => { state.lang = state.lang === "id" ? "en" : "id"; build(); };
+  $("zoomIn").onclick = () => zoomAt(0.6);
+  $("zoomOut").onclick = () => zoomAt(1 / 0.6);
+  $("zoomReset").onclick = () => applyView(FULL);
+  $("densityBtn").onclick = () => set({ density: state.density === 1 ? 0 : 1 });
+  $("legend").addEventListener("click", (event) => {
+    const btn = event.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.depth) set({ depthCls: state.depthCls === btn.dataset.depth ? "" : btn.dataset.depth });
+    if (btn.dataset.mag) { const m = +btn.dataset.mag; set({ magBand: state.magBand === m ? 0 : m }); }
+  });
+  // Guided 4-step Story Tour
+  $("storySteps").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-story]");
+    if (!btn) return;
+    const i = +btn.dataset.story;
+    if (i === state.story) { set({ ...NOTHING }); return; }
+    if (i === 0) {
+      set({ ...NOTHING, region: "mal", density: 1, story: 0 });
+      applyView({ lon0: 118, lat1: 5.5, span: 18 });
+    } else if (i === 1) {
+      set({ ...NOTHING, depthCls: "d", story: 1 });
+      applyView({ lon0: 106, lat1: 2.0, span: 26 });
+    } else if (i === 2) {
+      set({ ...NOTHING, year: 2019, story: 2 });
+      applyView(FULL);
+    } else if (i === 3) {
+      const palu = mains.find((e) => /Palu/i.test(e.q.place)) || mains[0];
+      set({ ...NOTHING, main: palu ? palu.q.id : -1, story: 3 });
+    }
+  });
 
   await document.fonts.load('14px "Plus Jakarta Sans"');       // Vega measures text, so the font has to be there first
   await build();

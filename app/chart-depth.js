@@ -1,7 +1,7 @@
 // "How deep": the ground cut open from west to east, one dot per earthquake. It has the width and the longitude scale of the map,
 // so an earthquake hangs straight under its dot on the map, zoomed in or not.
 (function () {
-  const HEIGHT = 170, BOTTOM = 700, TOP_PAD = 6, LOW_PAD = 10;
+  const HEIGHT = 330, BOTTOM = 700, TOP_PAD = 8, LOW_PAD = 12;
   window.DEPTH = {
     height: () => HEIGHT,
     toPixel: (q, width) => [(q.lon - VIEW.lon0) * width / VIEW.span, TOP_PAD + q.depth / BOTTOM * (HEIGHT - TOP_PAD - LOW_PAD)],
@@ -19,7 +19,7 @@
     view: { fill: COLOR.sea },
     layer: [
       // Where the earthquakes deeper than 300 km are, as in Assignment 2.
-      { data: { values: [{ lon: deep[0], to: deep[1], depth: 300, low: BOTTOM }] }, mark: { type: "rect", color: COLOR.s, opacity: .1, clip: true },
+      { data: { values: [{ lon: deep[0], to: deep[1], depth: 300, low: BOTTOM }] }, mark: { type: "rect", color: COLOR.d, opacity: .07, clip: true },
         encoding: { x, x2: { field: "to" }, y, y2: { field: "low" } } },
       { data: { values: [70, 300, 700].map((depth) => ({ depth })) }, mark: { type: "rule", color: "#CBD4DE" }, encoding: { y } },
       { transform: [{ filter: "!" + CHOSEN }], mark: { type: "circle", color: COLOR.off, opacity: .45, size: size(0), clip: true }, encoding: { x, y } },

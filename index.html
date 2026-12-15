@@ -11,9 +11,11 @@
 <header class="top">
   <div>
     <h1 data-t="title"></h1>
-    <p class="muted" data-t="subtitle"></p>
   </div>
-  <button type="button" id="lang" data-t="other"></button>
+  <div class="top-actions">
+    <a class="btn-link" href="immersive/source/index.html" data-t="vrLink"></a>
+    <button type="button" id="lang" data-t="other"></button>
+  </div>
 </header>
 
 <main>
@@ -43,11 +45,24 @@
     <p id="note" role="alert"></p>
   </div>
 
+  <div class="story-bar" role="navigation" aria-label="Tur temuan utama">
+    <span class="story-label" data-t="storyLabel"></span>
+    <div class="story-steps" id="storySteps"></div>
+  </div>
+
   <div class="grid">
-  <div class="col">
   <section class="card">
-    <h2 data-t="mapTitle"></h2>
-    <p class="muted" data-t="mapSub"></p>
+    <div class="map-head">
+      <div>
+        <h2 data-t="mapTitle"></h2>
+      </div>
+      <div class="map-tools" role="toolbar" aria-label="Kontrol peta">
+        <button type="button" id="densityBtn" aria-pressed="false" data-t="densityMode"></button>
+        <button type="button" id="zoomIn" aria-label="Perbesar">+</button>
+        <button type="button" id="zoomOut" aria-label="Perkecil">−</button>
+        <button type="button" id="zoomReset" data-t="zoomReset" disabled></button>
+      </div>
+    </div>
     <div class="plot">
       <div id="map" class="chart" role="img"></div>
       <div class="tip" hidden></div>
@@ -55,29 +70,6 @@
     <ul id="legend"></ul>
   </section>
 
-  <section class="card">
-    <h2 data-t="depthTitle"></h2>
-    <p class="muted" data-t="depthSub"></p>
-    <div class="plot">
-      <div id="depth" class="chart" role="img"></div>
-      <div class="tip" hidden></div>
-    </div>
-    <p id="quake" role="status" aria-live="polite"></p>
-  </section>
-
-  <section class="card">
-    <h2 id="listTitle"></h2>
-    <p class="muted" data-t="listSub"></p>
-    <div id="sorts" role="group"></div>
-    <table>
-      <thead><tr id="cols"></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <button type="button" id="more" data-t="more"></button>
-  </section>
-  </div>
-
-  <div class="col">
   <section class="card">
     <h2 id="yearsTitle"></h2>
     <p class="muted" id="yearsSub"></p>
@@ -88,12 +80,36 @@
   </section>
 
   <section class="card">
+    <h2 data-t="depthTitle"></h2>
+    <div class="plot">
+      <div id="depth" class="chart" role="img"></div>
+      <div class="tip" hidden></div>
+    </div>
+    <p id="quake" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
     <h2 data-t="afterTitle"></h2>
     <p class="muted" id="afterSub"></p>
     <div id="after" class="chart"></div>
   </section>
   </div>
-  </div>
+
+  <section class="card list-card">
+    <div class="list-head">
+      <div>
+        <h2 id="listTitle"></h2>
+      </div>
+      <div id="sorts" role="group"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="cols"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button type="button" id="more" data-t="more"></button>
+  </section>
 </main>
 
 <footer class="muted" data-t="footer"></footer>
