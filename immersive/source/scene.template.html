@@ -23,12 +23,13 @@
       text-decoration: none;
     }
     #back-pill:hover { border-color: #0F172A; }
-    /* Same actions as the 3D rail, for keyboard (shown on focus) and narrow screens. */
+    /* Same actions as the 3D rail, always in view at the bottom of the screen: in Round 1 the rail sat below the
+       first view on a 1366x768 laptop, and 2 of 5 participants could not find Deep. */
     #keys {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap;
-      justify-content: center; gap: 6px; padding: 8px; opacity: 0; pointer-events: none;
+      justify-content: center; gap: 6px; padding: 8px 76px 8px 8px; background: rgba(244, 246, 249, .94);
+      border-top: 1px solid #CBD5E1;
     }
-    #keys:focus-within { opacity: 1; pointer-events: auto; }
     #keys button {
       min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid #94A3B8; border-radius: 8px;
       background: #FFFFFF; color: #0F172A; font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer;
@@ -36,7 +37,6 @@
     #keys button:hover { border-color: #0F172A; }
     #keys button[aria-pressed="true"] { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; }
     :focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
-    @media (max-width: 640px) { #keys { opacity: 1; pointer-events: auto; padding-right: 76px; background: #F4F6F9; } }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     #fail { display: none; margin: 80px 16px; color: #0F172A; }
     [data-noaframe] #fail { display: block; }
@@ -423,6 +423,8 @@
     }
     syncConsole();
   }
+  // The buttons at the bottom of the screen keep the English word of the task card and add the dashboard's word.
+  const KEY_WORDS = { s: 'Shallow (dangkal)', i: 'Mid (menengah)', d: 'Deep (dalam, >300 km)' };
   function syncConsole() {
     const activeMap = {
       all: FILTER.depth === 'all', s: FILTER.depth === 's', i: FILTER.depth === 'i', d: FILTER.depth === 'd',
@@ -437,7 +439,7 @@
       if (k === 'slice') lbl = FILTER.sliceKm ? 'Slice ' + FILTER.sliceKm + 'km' : 'Slice: Off';
       if (k === 'play') lbl = FILTER.playing ? 'Pause' : 'Play 16–25';
       drawConsoleBtn(b, lbl, !!activeMap[k], b.sw);
-      b.el.textContent = lbl;
+      b.el.textContent = KEY_WORDS[k] || lbl;
       if (k in activeMap) b.el.setAttribute('aria-pressed', String(activeMap[k]));
     });
   }

@@ -17,10 +17,28 @@ function placeInIndonesian(place) {
     + (PLACE[name] || name.replace(/^(.+) region$/, "sekitar $1").replace(/^Pulau[- ]Pulau /, "Kepulauan ")) + country;
 }
 
+// Islands, seas and areas that are not in the city list, with the region they lie in. A reader who types "Flores" or
+// "Flores Sea" is taken to the region, because the city search only knows cities (Round 1, S03 and S04).
+// [Indonesian name, English name, region]
+const PLACES = [
+  ["Sumatera", "Sumatra", "sum"], ["Aceh", "Aceh", "sum"], ["Nias", "Nias", "sum"], ["Mentawai", "Mentawai", "sum"],
+  ["Lampung", "Lampung", "sum"], ["Selat Sunda", "Sunda Strait", "sum"],
+  ["Jawa", "Java", "jnt"], ["Madura", "Madura", "jnt"], ["Bali", "Bali", "jnt"], ["Lombok", "Lombok", "jnt"],
+  ["Sumbawa", "Sumbawa", "jnt"], ["Flores", "Flores", "jnt"], ["Laut Flores", "Flores Sea", "jnt"], ["Sumba", "Sumba", "jnt"],
+  ["Nusa Tenggara (NTB, NTT)", "Nusa Tenggara", "jnt"], ["Timor bagian barat", "West Timor", "jnt"],
+  ["Sulawesi", "Sulawesi", "sul"], ["Teluk Tomini", "Gulf of Tomini", "sul"], ["Selat Makassar", "Makassar Strait", "sul"],
+  ["Maluku", "Maluku", "mal"], ["Laut Banda", "Banda Sea", "mal"], ["Laut Maluku", "Molucca Sea", "mal"],
+  ["Laut Seram", "Seram Sea", "mal"], ["Halmahera", "Halmahera", "mal"], ["Seram", "Seram", "mal"], ["Buru", "Buru", "mal"],
+  ["Tanimbar", "Tanimbar", "mal"],
+  ["Papua", "Papua", "pap"], ["Biak", "Biak", "pap"],
+  ["Filipina", "Philippines", "phi"], ["Mindanao", "Mindanao", "phi"], ["Talaud", "Talaud", "phi"],
+];
+
 // Only the name: "72 km N of Palu, Indonesia" -> "Palu"
 const bare = (place) => place.replace(/^\d+ km \w+ of /, "").replace(/, [^,]+$/, "").replace(/ region$/, "");
 
 window.TEXT = {
+  places: PLACES,
   id: {
     other: "English", decimal: ",", thousands: ".",
     title: "Gempa kuat di Indonesia: paling banyak di timur, yang dalam hanya di bagian tengah, dan gempa besar yang dangkal lebih banyak susulannya.",
@@ -32,13 +50,19 @@ window.TEXT = {
     fact3: (y) => `di atas rata-rata pada ${y}`,
     fact4: "susulan: M7+ dangkal vs dalam",
     year: "Tahun", region: "Wilayah", allYears: "Semua tahun", allRegions: "Semua wilayah",
-    city: "Cari kota (radius 100 km)", cityHint: "misalnya Surabaya", cityNone: "Kota tidak ada di daftar", reset: "Hapus pilihan",
-    main: "Gempa besar (M7+)", noMain: "Belum dipilih", depth: "Kedalaman", followers: "Susulan M5+",
+    city: "Cari kota, pulau, atau laut", cityHint: "misalnya Ambon atau Flores", cityNone: "Tidak ada di daftar. Coba nama kota, pulau, atau laut", reset: "Hapus pilihan",
+    kindCity: "kota, radius 100 km", kindPlace: (r) => `wilayah ${r}`,
+    placeName: (p) => (p[0] === p[1] ? p[0] : `${p[0]} (${p[1]})`),
+    placeIn: (place, region) => `${place} ada di wilayah ${region}.`,
+    regionHas: { sum: "Aceh–Lampung, Nias, Mentawai", phi: "Mindanao, Talaud", pap: "Papua, Biak", jnt: "Jawa, Bali, Lombok, Flores, Laut Flores, Sumba", mal: "Maluku, Halmahera, Laut Banda", sul: "Sulawesi, Teluk Tomini" },
+    how: ["Pilih kota, pulau, laut, tahun, atau gempa besar", "Baca jawabannya di kotak biru", "Klik titik atau tanggal di daftar untuk rinciannya"],
+    answerLabel: "JAWABAN", deepest: "Paling dalam", mainTag: "gempa utama",
+    main: "Gempa besar (M7+)", noMain: "Belum dipilih", depth: "Kedalaman", followers: "Susulan (aftershock) M5+",
     short: (place) => placeInIndonesian(bare(place)).replace("Kepulauan", "Kep."),
     afterTitle: "Setelahnya: gempa besar yang dangkal lebih banyak susulannya",
-    afterSub: "Gempa M5+ dalam 100 km, 30 hari setelah tiap M7+",
-    answerMain: (m, place, date, n) => `Gempa M${m}, ${place}, ${date}: ${n ? `dalam 30 hari berikutnya ada ${n} gempa M5+ lain` : "tidak ada gempa M5+ lain dalam 30 hari berikutnya"} dalam jarak 100 km.`,
-    strongestAfter: (m) => `Yang paling kuat di antaranya M${m}.`,
+    afterSub: "Panjang batang = jumlah gempa susulan (aftershock) M5+ dalam 100 km, 30 hari setelah tiap M7+. Klik batang untuk melihat susulannya",
+    answerMain: (m, place, date, n) => `Gempa M${m}, ${place}, ${date}: ${n ? `dalam 30 hari berikutnya ada ${n} gempa susulan (aftershock) M5+` : "tidak ada gempa susulan (aftershock) M5+ dalam 30 hari berikutnya"} dalam jarak 100 km.`,
+    strongestAfter: (m) => `Susulan terkuat: M${m}.`,
     mapTitle: "Di mana: kebanyakan gempa kuat terjadi di Indonesia timur",
     islands: [["SUMATERA", 100.2, .6], ["KALIMANTAN", 114, .5], ["JAWA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
     densest: "Terpadat: Laut Maluku", east: (d) => `${d}° BT`, north: (d) => (d === 0 ? "0°" : `${Math.abs(d)}° ${d < 0 ? "LS" : "LU"}`),
@@ -50,7 +74,7 @@ window.TEXT = {
     listTitle: (n) => `Daftar gempa pada pilihan ini (${n})`,
     speak: "Bacakan", stop: "Berhenti", voice: "id", noVoice: "Browser ini tidak punya suara bahasa Indonesia. Coba buka di Microsoft Edge dengan internet.",
     say: (s) => s.replace(/\bM(\d)/g, "magnitudo $1").replace(/(\d)\+/g, "$1 ke atas").replace(/ km\b/g, " kilometer").replace(/(\d)–(\d)/g, "$1 sampai $2"),
-    sortBy: "Urutkan", sorts: ["Paling kuat", "Paling dalam", "Terbaru"], cols: ["Tanggal (WIB) dan lokasi", "Magnitudo", "Kedalaman"], more: "Tampilkan 20 lagi",
+    sortBy: "Urutkan", sorts: ["Paling kuat", "Paling dalam", "Terbaru"], cols: ["Tanggal, jam (WIB) dan lokasi", "Magnitudo", "Kedalaman"], more: "Tampilkan 20 lagi",
     depthTitle: "Seberapa dalam: yang dalam hanya di bagian tengah, 108–129° BT",
     depthLabel: (n) => `Penampang kedalaman ${n} gempa yang dipilih.`,
     yearsTitle: (city) => (city ? `Kapan: gempa di sekitar ${city}` : "Kapan: 2018 dan 2019 paling ramai"),
@@ -84,13 +108,19 @@ window.TEXT = {
     fact3: (y) => `above average in ${y}`,
     fact4: "aftershocks: shallow vs deep M7+",
     year: "Year", region: "Region", allYears: "All years", allRegions: "All regions",
-    city: "Find a city (100 km radius)", cityHint: "for example Surabaya", cityNone: "This city is not in the list", reset: "Clear selection",
-    main: "Big earthquake (M7+)", noMain: "None chosen", depth: "Depth", followers: "M5+ that followed",
+    city: "Find a city, island or sea", cityHint: "for example Ambon or Flores", cityNone: "Not in the list. Try a city, island or sea", reset: "Clear selection",
+    kindCity: "city, 100 km radius", kindPlace: (r) => `region ${r}`,
+    placeName: (p) => p[1],
+    placeIn: (place, region) => `${place} lies in the region ${region}.`,
+    regionHas: { sum: "Aceh–Lampung, Nias, Mentawai", phi: "Mindanao, Talaud", pap: "Papua, Biak", jnt: "Java, Bali, Lombok, Flores, Flores Sea, Sumba", mal: "Maluku, Halmahera, Banda Sea", sul: "Sulawesi, Gulf of Tomini" },
+    how: ["Choose a city, island, sea, year or big earthquake", "Read the answer in the blue box", "Click a dot or a date in the list for its details"],
+    answerLabel: "ANSWER", deepest: "Deepest", mainTag: "main shock",
+    main: "Big earthquake (M7+)", noMain: "None chosen", depth: "Depth", followers: "M5+ aftershocks",
     short: (place) => bare(place).replace(/^Pulau[- ]Pulau /, ""),
     afterTitle: "What follows: big shallow earthquakes bring more",
-    afterSub: "M5+ within 100 km, 30 days after each M7+",
-    answerMain: (m, place, date, n) => `M${m}, ${place}, ${date}: ${n || "no"} other M5+ earthquake${n === 1 ? "" : "s"} within 100 km in the next 30 days.`,
-    strongestAfter: (m) => `The strongest of them was M${m}.`,
+    afterSub: "Bar length = number of M5+ aftershocks within 100 km, 30 days after each M7+. Click a bar to see them",
+    answerMain: (m, place, date, n) => `M${m}, ${place}, ${date}: ${n || "no"} M5+ aftershock${n === 1 ? "" : "s"} within 100 km in the next 30 days.`,
+    strongestAfter: (m) => `Strongest aftershock: M${m}.`,
     mapTitle: "Where: most strong earthquakes hit eastern Indonesia",
     islands: [["SUMATRA", 100.2, .6], ["BORNEO", 114, .5], ["JAVA", 110.2, -7.1], ["SULAWESI", 121.2, -3.9], ["PAPUA", 138, -4.4]],
     densest: "Densest: Molucca Sea", east: (d) => `${d}°E`, north: (d) => (d === 0 ? "0°" : `${Math.abs(d)}°${d < 0 ? "S" : "N"}`),
@@ -102,7 +132,7 @@ window.TEXT = {
     listTitle: (n) => `Earthquakes in this selection (${n})`,
     speak: "Read aloud", stop: "Stop", voice: "en", noVoice: "This browser has no English voice.",
     say: (s) => s.replace(/\bM(\d)/g, "magnitude $1").replace(/(\d)\+/g, "$1 or more").replace(/ km\b/g, " kilometres").replace(/(\d)–(\d)/g, "$1 to $2"),
-    sortBy: "Sort", sorts: ["Strongest", "Deepest", "Latest"], cols: ["Date (WIB) and place", "Magnitude", "Depth"], more: "Show 20 more",
+    sortBy: "Sort", sorts: ["Strongest", "Deepest", "Latest"], cols: ["Date, time (WIB) and place", "Magnitude", "Depth"], more: "Show 20 more",
     depthTitle: "How deep: the deep ones sit only under the middle, 108–129°E",
     depthLabel: (n) => `Depth cross-section of the ${n} selected earthquakes.`,
     yearsTitle: (city) => (city ? `When: earthquakes near ${city}` : "When: 2018 and 2019 were the busiest years"),

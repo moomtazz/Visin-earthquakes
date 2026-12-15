@@ -29,7 +29,7 @@ button { font-size: 14px; font-weight: 600; padding: 0 16px; white-space: nowrap
 
 #facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; padding: 0; list-style: none; }
 #facts li { padding: 14px 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
-#facts b { margin-right: 10px; color: #C0392B; font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+#facts b { margin-right: 10px; color: var(--ink); font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 #facts span { font-size: 16px; font-weight: 600; }
 .card, .controls { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
@@ -44,7 +44,18 @@ select { width: 100%; text-overflow: ellipsis; }
 #cities li { padding: 10px; border-radius: 6px; font-size: 16px; }
 #cities li[role] { cursor: pointer; }
 #cities li[aria-selected="true"] { background: var(--select); color: #fff; }
-#answer { flex: 1 1 100%; font-size: 17px; font-weight: 600; }
+/* The three steps: what to do first, for a reader who has never seen the page (Round 1). */
+.howto { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 10px; padding: 0; list-style: none; counter-reset: step; font-size: 15px; font-weight: 600; }
+.howto li { display: inline-flex; align-items: center; gap: 8px; counter-increment: step; }
+.howto li::before { content: counter(step); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+                    background: var(--select); color: #fff; font-size: 13px; }
+/* The answer is the one salient block on the page, and it stays in view beside the charts while the reader scrolls. */
+#answer { position: sticky; top: 8px; z-index: 5; margin: 0 0 16px; padding: 10px 18px 12px; border-radius: 12px;
+          background: var(--select); color: #fff; font-size: 18px; font-weight: 600; box-shadow: 0 6px 18px rgba(15, 23, 42, .22); }
+#answer::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: .08em; opacity: .85; }
+#cities small { display: block; font-size: 13px; color: var(--muted); }
+#cities li[aria-selected="true"] small { color: #DBE4FF; }
+.tag { margin-left: 4px; padding: 1px 8px; border-radius: 10px; background: #EEF3FF; color: var(--select); font-size: 12px; font-style: normal; font-weight: 700; }
 #note { flex-basis: 100%; }
 #note:empty { display: none; }
 #quake:not(:empty) { margin-top: 12px; padding-left: 10px; border-left: 4px solid var(--select); font-size: 16px; }
@@ -61,7 +72,7 @@ th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align
 .depth-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 #rows tr:has([aria-pressed="true"]) { background: #EEF3FF; }
 #rows span { display: inline-block; padding: 0 4px; }
-#rows button { min-width: 160px; height: 34px; padding: 0 4px; text-align: left; border: 0; background: none; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+#rows button { min-width: 230px; height: 34px; padding: 0 4px; text-align: left; border: 0; background: none; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 #rows [aria-pressed="true"] { color: var(--select); font-weight: 700; }
 #more { margin-top: 14px; }
 #more[hidden] { display: none; }
@@ -114,6 +125,8 @@ footer { margin-top: 20px; }
   #rows button { min-width: 0; }
   th, td { padding: 4px; }
   .combo { flex-basis: 100%; }
+  .howto { font-size: 14px; }
+  #answer { top: 4px; padding: 8px 12px 10px; font-size: 16px; }
 }
 @media (pointer: coarse), (max-width: 640px) {
   .btn-link, button, .story-steps button, .map-tools button, #legend button, #rows button { min-height: 44px; }

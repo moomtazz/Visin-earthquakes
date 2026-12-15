@@ -2,7 +2,7 @@
 (async function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const NOTHING = { year: 0, region: "", city: "", main: -1, quake: -1, depthCls: "", magBand: 0, density: 0, story: -1 };
+  const NOTHING = { year: 0, region: "", place: "", city: "", main: -1, quake: -1, depthCls: "", magBand: 0, density: 0, story: -1 };
   const state = { lang: new URLSearchParams(location.search).get("lang") === "en" ? "en" : "id", ...NOTHING };
   let manualZoom = false;
 
@@ -33,6 +33,7 @@
     .sort((a, b) => "sid".indexOf(a.cls) - "sid".indexOf(b.cls));
   const byId = new Map(quakes.map((q) => [q.id, q]));
   const cities = DATA.cities.map(([name, lat, lon]) => ({ name, lat, lon })).sort((a, b) => a.name.localeCompare(b.name));
+  const places = TEXT.places.map((p) => ({ p, region: p[2] }));       // islands and seas: choosing one chooses its region
   // Every M7+ from shallow to deep, with the earthquakes that followed within 100 km and 30 days.
   const WINDOW = DATA.windowDays * 86400;
   const mains = quakes.filter((q) => q.mag >= 7).sort((a, b) => a.depth - b.depth)
@@ -103,7 +104,7 @@
       if ([{ lat: cLat, lon: x0 }, { lat: cLat, lon: x1 }, { lat: y0, lon: cLon }, { lat: y1, lon: cLon }].some((edge) => distance(c, edge) < DATA.nearKm)) words.push(T.edge);
       return words.join(" ") + suffix;
     }
-    if (region) return T.answerRegion(T.regions[region], year, num(list.length), num(regions.find((r) => r.key === region).n / years.length), list.length ? num(most(list, "depth").depth, 0) : "0") + suffix;
+    if (region) return (state.place ? T.placeIn(state.place, T.regions[region]) + " " : "") + T.answerRegion(T.regions[region], year, num(list.length), num(regions.find((r) => r.key === region).n / years.length), list.length ? num(most(list, "depth").depth, 0) : "0") + suffix;
     if (!year) return (extras.length ? `${num(list.length)} gempa.${suffix}` : T.answerAll);
     const top = regions.map((r) => ({ ...r, v: count((q) => q.region === r.key && q.year === year), mean: r.n / years.length }))
       .reduce((a, b) => (b.v - b.mean > a.v - a.mean ? b : a));
@@ -111,7 +112,7 @@
   }
   function describe() {
     const { year, region, city } = state, q = byId.get(state.quake), list = chosen();
-    $("year").value = year; $("region").value = region; $("city").value = city; $("main").value = state.main;
+    $("year").value = year; $("region").value = region; $("city").value = city || state.place; $("main").value = state.main;
     $("reset").disabled = !Object.keys(NOTHING).some((k) => state[k] !== NOTHING[k]);
     document.querySelectorAll("#legend button[data-depth]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.depth === state.depthCls)));
     document.querySelectorAll("#legend button[data-mag]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.mag === state.magBand)));
@@ -138,7 +139,8 @@
     $("sorts").childNodes.forEach((b, i) => { b.textContent = T.sorts[i]; b.setAttribute("aria-pressed", i === sorted); });
     $("cols").innerHTML = T.cols.map((c, i) => `<th scope="col"${i ? ' class="n"' : ""}>${c}</th>`).join("");
     $("rows").innerHTML = [...list].sort(ORDERS[sorted]).slice(0, shown).map((q) =>
-      `<tr><td><button type="button" data-quake="${q.id}" aria-pressed="${q.id === state.quake}">${day(q)}</button> <span>${T.place(q.place)}</span></td>`
+      `<tr><td><button type="button" data-quake="${q.id}" aria-pressed="${q.id === state.quake}">${day(q)}, ${clock(q)}</button> <span>${T.place(q.place)}</span>`
+      + `${q.id === state.main ? ` <em class="tag">${T.mainTag}</em>` : ""}</td>`
       + `<td class="n">${num(q.mag, 1)}</td><td class="n"><i class="depth-dot" style="background:${COLOR[q.cls]}"></i>${num(q.depth, 0)} km</td></tr>`).join("");
     $("more").hidden = shown >= list.length;
     const again = focused && $("rows").querySelector(`[data-quake="${focused}"]`);
@@ -166,6 +168,7 @@
     if (change.region) state.city = "";
     if (change.city) state.region = "";
     if (change.region || change.city || change.year) state.main = -1;
+    if (("region" in change || "city" in change) && !("place" in change)) state.place = "";
     if (change.main >= 0) Object.assign(state, NOTHING, { story: state.story });
     hush();
     if (!("quake" in change)) shown = 10;
@@ -255,7 +258,9 @@
     hush();
     $("city").placeholder = T.cityHint; $("cities").setAttribute("aria-label", T.city);
     $("year").innerHTML = `<option value="0">${T.allYears}</option>` + years.map((y) => `<option>${y}</option>`).join("");
-    $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]}</option>`).join("");
+    $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]} · ${T.regionHas[r.key]}</option>`).join("");
+    $("how").innerHTML = T.how.map((words) => `<li>${words}</li>`).join("");
+    $("answer").dataset.label = T.answerLabel;
     const dotBtn = (size, color, label, attr) => `<button type="button" ${attr} aria-pressed="false"><i style="width:${size}px;height:${size}px;background:${color}"></i>${label}</button>`;
     $("main").innerHTML = `<option value="-1">${T.noMain}</option>` + mains.map((e) => e.q).sort((a, b) => b.time - a.time)
       .map((q) => `<option value="${q.id}">${wib(q, { day: "numeric", month: "short", year: "numeric" })}, ${T.short(q.place)}, M${num(q.mag, 1)}</option>`).join("");
@@ -396,12 +401,14 @@
   let options = [], active = 0;
   function open(event) {                                       // typing filters the list; opening it any other way shows every city
     const typed = event && event.type === "input" ? input.value.trim().toLowerCase() : "";
-    const starts = cities.filter((c) => c.name.toLowerCase().startsWith(typed));
-    options = starts.concat(cities.filter((c) => !starts.includes(c) && c.name.toLowerCase().includes(typed)));
+    const all = cities.concat(places), hit = (o, test) => (o.name ? [o.name] : o.p.slice(0, 2)).some((w) => test(w.toLowerCase()));
+    const starts = all.filter((o) => hit(o, (w) => w.startsWith(typed)));
+    options = starts.concat(all.filter((o) => !starts.includes(o) && hit(o, (w) => w.includes(typed))));
     active = 0; show();
   }
   function show() {
-    list.innerHTML = options.map((c, i) => `<li id="city${i}" role="option" aria-selected="${i === active}">${c.name}</li>`).join("") || `<li class="muted">${T.cityNone}</li>`;
+    list.innerHTML = options.map((c, i) => `<li id="city${i}" role="option" aria-selected="${i === active}">${c.name || T.placeName(c.p)}`
+      + `<small>${c.name ? T.kindCity : T.kindPlace(T.regions[c.region])}</small></li>`).join("") || `<li class="muted">${T.cityNone}</li>`;
     list.hidden = false; input.setAttribute("aria-expanded", "true");
     if (!options.length) { input.removeAttribute("aria-activedescendant"); return; }
     input.setAttribute("aria-activedescendant", "city" + active);
@@ -410,11 +417,11 @@
     else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight;
   }
   function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); }
-  function choose(c) { close(); set({ city: c.name }); }
+  function choose(c) { close(); set(c.name ? { city: c.name } : { region: c.region, place: T.placeName(c.p) }); }
   input.addEventListener("focus", () => input.select());
   input.addEventListener("input", open);
   input.addEventListener("click", open);
-  input.addEventListener("blur", () => { close(); input.value = state.city; });
+  input.addEventListener("blur", () => { close(); input.value = state.city || state.place; });
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -422,7 +429,7 @@
       else if (options.length) { active = (active + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; show(); }
     } else if (event.key === "Enter") {
       if (list.hidden) open(); else if (options.length) choose(options[active]);
-    } else if (event.key === "Escape") { close(); input.value = state.city; }
+    } else if (event.key === "Escape") { close(); input.value = state.city || state.place; }
   });
   list.addEventListener("mousedown", (event) => event.preventDefault());          // keep the focus in the text box
   list.addEventListener("click", (event) => { const li = event.target.closest("[role=option]"); if (li) choose(options[+li.id.slice(4)]); });

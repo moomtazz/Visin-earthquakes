@@ -25,6 +25,14 @@
       { transform: [{ filter: "!" + CHOSEN }], mark: { type: "circle", color: COLOR.off, opacity: .45, size: size(0), clip: true }, encoding: { x, y } },
       { transform: [{ filter: CHOSEN }], mark: { type: "circle", opacity: 1, size: size(0), clip: true },
         encoding: { x, y, color: { field: "cls", type: "nominal", legend: null, scale: { domain: ["s", "i", "d"], range: [COLOR.s, COLOR.i, COLOR.d] } } } },
+      // The deepest chosen earthquake carries its depth as words: in Round 1 all five participants read the depth off
+      // the 300 km line instead of the number in the sentence (task V3). The label sits on the side with more room.
+      ...[["left", "<="], ["right", ">"]].flatMap(([align, side]) => [{ stroke: COLOR.sea, strokeWidth: 5, color: COLOR.sea }, { color: COLOR.ink }].map((style) => ({
+        transform: [{ filter: CHOSEN }, { window: [{ op: "row_number", as: "rank" }], sort: [{ field: "depth", order: "descending" }] },
+          { filter: `datum.rank === 1 && datum.lon ${side} lon0 + span * 0.6` },
+          { calculate: `'${T.deepest} ' + format(datum.depth, '.0f') + ' km'`, as: "label" }],
+        mark: { type: "text", align, dx: align === "left" ? 10 : -10, fontSize: 15, fontWeight: 700, clip: true, ...style },
+        encoding: { x, y, text: { field: "label" } } }))),
       // Depth labels sit under their line at the right edge; a thick copy in the sea colour keeps them readable over dots.
       ...[{ stroke: COLOR.sea, strokeWidth: 5, color: COLOR.sea }, { color: COLOR.muted }].map((style) => ({
         data: { values: [70, 300, 700].map((depth) => ({ depth, label: depth + " km" })) },
