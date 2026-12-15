@@ -3,6 +3,11 @@
   // A plain degree grid: one degree is equally long both ways, so a pixel converts back to a place with one division.
   const zoom = () => Math.min(2, Math.sqrt(FULL.span / VIEW.span));
   window.MAP = {
+    densityBins: [
+      { min: 1, color: "#527EA5", size: 40 },
+      { min: 5, color: "#24548F", size: 150 },
+      { min: 15, color: "#10295B", size: 420 },
+    ],
     height: (width) => width * RATIO,
     toPixel: (q, width) => [(q.lon - VIEW.lon0) * width / VIEW.span, (VIEW.lat1 - q.lat) * width / VIEW.span],
     fromPixel: (x, y, width) => ({ lon: VIEW.lon0 + x * VIEW.span / width, lat: VIEW.lat1 - y * VIEW.span / width }),
@@ -29,25 +34,26 @@
     params: params(values),
     projection: { type: "identity", reflectY: true, scale: { expr: "width / span" }, translate: { expr: "[-lon0 * width / span, lat1 * width / span]" } },
     view: { fill: COLOR.sea },
+    resolve: { scale: { color: "independent", size: "independent" } },
     layer: [
       { data: { values: DATA.land.map(shape) }, mark: { type: "geoshape", fill: "#D7E0EA", stroke: "#8FA2B8", strokeWidth: .6, clip: true } },
-      // Density mode: binned heat squares (solves 2,000-dot overplotting) when density === 1.
+      // Each circle counts the selected earthquakes in one half-degree cell.
       { transform: [
           { filter: "density === 1 && " + CHOSEN },
           { calculate: "floor(datum.lon * 2) / 2 + 0.25", as: "blon" },
           { calculate: "floor(datum.lat * 2) / 2 + 0.25", as: "blat" },
           { aggregate: [{ op: "count", as: "cnt" }], groupby: ["blon", "blat"] },
         ],
-        mark: { type: "circle", opacity: 0.78, stroke: "white", strokeWidth: 0.4 },
+        mark: { type: "circle", opacity: 1, stroke: "white", strokeWidth: 0.4, clip: true },
         encoding: {
           longitude: { field: "blon", type: "quantitative" },
           latitude: { field: "blat", type: "quantitative" },
-          size: { field: "cnt", type: "quantitative", legend: null, scale: { domain: [1, 45], range: [28, 720] } },
-          color: { field: "cnt", type: "quantitative", legend: null, scale: { domain: [1, 12, 35], range: ["#F1948A", "#C0392B", "#5B140B"] } },
+          size: { field: "cnt", type: "quantitative", legend: null, scale: { type: "threshold", domain: MAP.densityBins.slice(1).map(b => b.min), range: MAP.densityBins.map(b => b.size) } },
+          color: { field: "cnt", type: "quantitative", legend: null, scale: { type: "threshold", domain: MAP.densityBins.slice(1).map(b => b.min), range: MAP.densityBins.map(b => b.color) } },
         } },
       // Point mode: not chosen = pale grey underneath; chosen = crisp Seismic Thermal palette.
       { transform: [{ filter: "density === 0 && !(" + CHOSEN + ")" }, area(0)], mark: { type: "circle", color: COLOR.off, opacity: .35 }, encoding: { ...at, size } },
-      { transform: [{ filter: "density === 0 && " + CHOSEN }, area(0)], mark: { type: "circle", opacity: .95, stroke: "white", strokeWidth: .4 }, encoding: { ...at, color: depthColor, size } },
+      { transform: [{ filter: "density === 0 && " + CHOSEN }, area(0)], mark: { type: "circle", opacity: 1, stroke: "white", strokeWidth: .4 }, encoding: { ...at, color: depthColor, size } },
       { transform: [{ filter: "density === 0 && datum.mag >= 7 && " + CHOSEN }, area(4)], mark: { type: "point", filled: false, opacity: 1, strokeWidth: 1.8 },
         encoding: { ...at, color: depthColor, size } },
 

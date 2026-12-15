@@ -30,7 +30,7 @@ The tasks V1 to V6 are the questions a viewer can answer; V2b is V2 without mous
 |---|---|---|---|---|---|---|
 | I1 | Details on demand | Point at or click a dot, or choose a date in the list: date and time (WIB), place, magnitude, depth in km. The same earthquake lights up in the map and the cross-section. | L1, L3 | Q2, Q4 | V6 | Ch. 10 |
 | I2 | Brushing and linking | Choose a region or a year, in the menus or on the bars: the map and the cross-section keep only that selection in colour, the year chart shows that region's share, and a chosen year sets every region against its own average. | L3, L5 | Q2, Q3 | V3, V4 | Ch. 10; Ch. 5 for the highlight |
-| I3 | Search by place | Type or pick a city: the map zooms to a 100 km circle, with the count, the years and a list. | L2 | Q1 | V2 | Ch. 10, Ch. 11 |
+| I3 | Search by place | Choose a city suggestion: the map zooms to a 100 km circle, with the count, the years and a list. Choosing an island or sea suggestion applies its named region instead. | L2 | Q1 | V2 | Ch. 10, Ch. 11 |
 | I4 | Select one M7+ | Choose a bar, or the earthquake in the menu: the map zooms to it and shows what followed within 100 km and 30 days, with the strongest one named. | L1 | Q4 | V5 | Ch. 10 |
 | VR | Filter in the 3D / VR view | Choose Shallow, Intermediate or Deep: only those earthquakes stay in the scene. Added by Kayla on 15 December 2026. | L3 | Q2 | VR1 | Ch. 10 |
 | N1 | Non-visual, non-touch path | Every control works by keyboard alone, the list of earthquakes is the keyboard route to one dot, and each selection produces one plain sentence that is read aloud (button) and sent to screen readers (`aria-live`). | L2 | All | V2b | Ch. 9 |
@@ -47,4 +47,7 @@ The Round 1 build redraws the Assignment 2 charts in Vega-Lite with the same col
 - **Times** are shown in WIB. The USGS file is in UTC, so some dates differ by a day from Assignment 2 (Tanimbar: 10 January 2023, not 9 January). No earthquake changes year.
 - **Region, city and M7+ replace each other**, because each one answers "where". A year can be added to a region or a city.
 - **Vega-Lite** draws all the charts. One state (city, region, year, M7+, earthquake) is passed to every chart as parameters, so the charts cannot disagree.
-- **Blue means "selected"** and is used for nothing else.
+- **Blue guides interaction.** It marks selections, numbered instructions and the sticky HASIL / RESULTS panel.
+- **Query state.** The results panel invites readers to choose a location, year or earthquake. Clearing filters restores that prompt. Typing alone is not an applied location; choose a suggestion by click or Enter. An empty result has no deepest earthquake. Depth and magnitude filters apply to both comparison charts and their averages. The headline numbers always describe all years and include the sample sizes for the aftershock comparison.
+- **Map legend.** Point colour indicates depth, with darker shallow dots for contrast. In density mode each blue circle counts earthquakes in a half-degree cell. The size and colour key replaces the point symbols, while the filter buttons stay available.
+- **First view.** Short headings without colons and a compact query grid bring the map above the fold on laptop screens. The map starts directly below its heading; the optional four-stop tour follows its legend. Controls wrap on smaller screens, with at least 44 px control height on phones and touch devices. Measurements and reasons are recorded in `evaluation/CHANGE.md`.

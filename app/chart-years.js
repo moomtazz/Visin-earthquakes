@@ -12,7 +12,7 @@
     data: { name: "quakes" },
     params: params(values),
     transform: [
-      { calculate: `${NEAR} ? 1 : 0`, as: "hit" },
+      { calculate: `${BAND_OK} && ${NEAR} ? 1 : 0`, as: "hit" },
       { calculate: "place === 1 || datum.region === region ? 0 : 1", as: "rest" },
       { aggregate: [{ op: "sum", field: "hit", as: "n" }], groupby: ["year", "rest"] },
       { calculate: "datum.rest ? 0 : datum.n", as: "red" },
@@ -37,7 +37,7 @@
         encoding: { y: { field: "total", type: "quantitative" }, text: { field: "total" } } },
       { transform: [perYear], mark: { type: "text", dy: -9 },
         encoding: { y: { field: "total", type: "quantitative" }, text: { field: "total" },
-          color: { condition: { test: "datum.year === year || (year === 0 && place === 0 && datum.total > 220)", value: COLOR.ink }, value: COLOR.muted } } },
+          color: { condition: { test: "datum.year === year || (year === 0 && datum.total > average)", value: COLOR.ink }, value: COLOR.muted } } },
       { transform: [perYear], mark: HIT,
         encoding: { y: { value: 0 }, y2: { value: "height" },
           tooltip: [{ field: "year", title: T.year }, { field: "total", title: T.count }, { field: "red", title: T.redPart }] } },
@@ -51,9 +51,10 @@
     data: { name: "quakes" },
     params: params(values),
     transform: [
-      { calculate: "year === 0 || datum.year === year ? 1 : 0", as: "hit" },
-      { aggregate: [{ op: "sum", field: "hit", as: "n" }, { op: "count", as: "all" }], groupby: ["region", "regionName"] },
-      { calculate: "datum.all / 10", as: "mean" },
+      { calculate: `${BAND_OK} ? 1 : 0`, as: "included" },
+      { calculate: "year === 0 || datum.year === year ? datum.included : 0", as: "hit" },
+      { aggregate: [{ op: "sum", field: "hit", as: "n" }, { op: "sum", field: "included", as: "all" }], groupby: ["region", "regionName"] },
+      { calculate: "datum.all / yearCount", as: "mean" },
       { calculate: "datum.n - datum.mean", as: "diff" },
       { calculate: "year === 0 ? datum.n : max(datum.n, datum.mean)", as: "end" },
       { calculate: "year === 0 ? format(datum.n, ',') : datum.n + ' (' + format(datum.diff, '+.1~f') + ')'", as: "label" },
@@ -63,7 +64,7 @@
     layer: [
       { mark: { type: "bar", cornerRadiusEnd: 3 },
         encoding: {
-          x: { field: "n", type: "quantitative", axis: null, scale: { domainMax: { expr: "year === 0 ? 850 : 160" } } },
+          x: { field: "n", type: "quantitative", axis: null, scale: { domain: [0, { expr: "top" }], nice: false, range: [0, { expr: "max(1, width - (year ? 90 : 36))" }] } },
           color: { condition: { test: "datum.region === region", value: COLOR.red }, value: COLOR.grey },
         } },
       { mark: { type: "tick", thickness: 2, size: 24, color: COLOR.ink },

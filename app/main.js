@@ -38,13 +38,16 @@
   const WINDOW = DATA.windowDays * 86400;
   const mains = quakes.filter((q) => q.mag >= 7).sort((a, b) => a.depth - b.depth)
     .map((q) => ({ q, after: quakes.filter((p) => p.time > q.time && p.time <= q.time + WINDOW && distance(q, p) <= DATA.nearKm) }));
-  const middle = (cls) => {                                    // the median number that followed, for one depth class
+  const afterStats = (cls) => {
     const v = mains.filter((e) => e.q.cls === cls).map((e) => e.after.length).sort((a, b) => a - b), m = v.length >> 1;
-    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    return { n: v.length, median: v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2 };
   };
+  const shallow = afterStats("s"), deepMain = afterStats("d");
   const count = (f) => quakes.filter(f).length;
   const most = (list, key) => list.reduce((a, b) => (b[key] > a[key] ? b : a));
   const years = [...new Set(quakes.map((q) => q.year))].sort();
+  $("yearsFocus").style.setProperty("--swatch", COLOR.red);
+  $("yearsOther").style.setProperty("--swatch", COLOR.grey);
   const regions = DATA.regions.map((key) => ({ key, n: count((q) => q.region === key) })).sort((a, b) => b.n - a.n);
 
   // ---------------------------------------------------------------- the selection as numbers the charts understand
@@ -54,29 +57,53 @@
     if (main) return { place: 1, cLon: main.lon, cLat: main.lat, from: main.time, to: main.time + WINDOW };
     return city ? { place: 1, cLon: city.lon, cLat: city.lat, from: 0, to: 1e12 } : { place: 0, cLon: 0, cLat: 0, from: 0, to: 1e12 };
   }
-  function near(q, f = focus()) {
+  function near(q, f) {
     return !f.place || (q.time >= f.from && q.time <= f.to && distance({ lat: f.cLat, lon: f.cLon }, q) <= DATA.nearKm);
   }
-  function magMatch(q) {
-    return !state.magBand || (state.magBand === 5 && q.mag < 6) || (state.magBand === 6 && q.mag >= 6 && q.mag < 7) || (state.magBand === 7 && q.mag >= 7);
+  function inBands(q) {
+    return (!state.depthCls || q.cls === state.depthCls)
+      && (!state.magBand || Math.min(7, Math.floor(q.mag)) === state.magBand);
   }
   function chosen() {
     const f = focus();
     return quakes.filter((q) => (!state.year || q.year === state.year)
       && (!state.region || q.region === state.region)
-      && (!state.depthCls || q.cls === state.depthCls)
-      && magMatch(q)
+      && inBands(q)
       && near(q, f));
   }
   const redRegion = () => (state.city ? "" : state.region || regions[0].key);      // with nothing chosen, the year chart marks the busiest region
+  // Year bars compare all years; region bars compare all regions, including zero counts.
+  function summarize() {
+    const f = state.city ? focus() : null;
+    const annual = new Map(years.map(year => [year, { year, n: 0 }]));
+    const regional = new Map(regions.map(({ key }) => [key, { key, n: 0, all: 0 }]));
+    let total = 0;
+    for (const q of quakes) {
+      if (!inBands(q)) continue;
+      const r = regional.get(q.region);
+      r.all++;
+      if (!state.year || q.year === state.year) r.n++;
+      if (f && !near(q, f)) continue;
+      annual.get(q.year).n++;
+      total++;
+    }
+    let top = 1, rise = null, best = 0;
+    for (const r of regional.values()) {
+      r.mean = r.all / years.length;
+      top = Math.max(top, r.n, r.mean);
+      if (r.n - r.mean > best) { rise = r; best = r.n - r.mean; }
+    }
+    return { average: total / years.length, peak: most([...annual.values()], "n"), regional, top, rise };
+  }
+  const overview = summarize(), busy = overview.peak;
+  let summary = overview;
   function values(id) {
     const { year, region, city, quake, depthCls, magBand, density } = state, f = focus();
     if (id === "map" || id === "depth") return { year, region, depthCls, magBand, density, ...f, city, quake, hover: -1, ...VIEW };
-    if (id === "regions") return { year, region: redRegion() };
+    if (id === "regions") return { year, region: redRegion(), depthCls, magBand, yearCount: years.length, top: summary.top };
     if (id === "after") return { main: state.main };
     if (state.main >= 0) f.place = 0;                          // an M7+ has no years to compare, so the year chart stays whole
-    const list = quakes.filter((q) => near(q, f));
-    return { year, region: redRegion(), ...f, average: list.length / years.length, top: Math.max(1, ...years.map((y) => list.filter((q) => q.year === y).length)) * 1.08 };
+    return { year, region: redRegion(), depthCls, magBand, ...f, average: summary.average, top: Math.max(1, summary.peak.n) * 1.08 };
   }
 
   // ---------------------------------------------------------------- words
@@ -93,22 +120,24 @@
     if (depthCls) extras.push(T.depths[depthCls]);
     if (magBand) extras.push(T.mags[magBand]);
     const suffix = T.filterSuffix(extras);
+    if (!list.length && !city) return T.none + suffix;
     if (main) {
-      const { q, after } = main;
+      const { q } = main, after = extras.length ? main.after.filter(inBands) : main.after;
       return T.answerMain(num(q.mag, 1), T.place(q.place), day(q), after.length) + (after.length ? " " + T.strongestAfter(num(most(after, "mag").mag, 1)) : "") + suffix;
     }
     if (city) {
-      const words = [T.answerCity(city, year, num(list.length), num(quakes.filter((q) => near(q)).length / years.length))];
+      const words = [T.answerCity(city, year, num(list.length), num(summary.average))];
       if (list.length) { const q = most(list, "mag"); words.push(T.strongest(num(q.mag, 1), T.place(q.place), day(q))); } else words.push(T.none);
       const { cLat, cLon } = focus(), [x0, x1, y0, y1] = DATA.box, c = { lat: cLat, lon: cLon };
       if ([{ lat: cLat, lon: x0 }, { lat: cLat, lon: x1 }, { lat: y0, lon: cLon }, { lat: y1, lon: cLon }].some((edge) => distance(c, edge) < DATA.nearKm)) words.push(T.edge);
       return words.join(" ") + suffix;
     }
-    if (region) return (state.place ? T.placeIn(state.place, T.regions[region]) + " " : "") + T.answerRegion(T.regions[region], year, num(list.length), num(regions.find((r) => r.key === region).n / years.length), list.length ? num(most(list, "depth").depth, 0) : "0") + suffix;
-    if (!year) return (extras.length ? `${num(list.length)} gempa.${suffix}` : T.answerAll);
-    const top = regions.map((r) => ({ ...r, v: count((q) => q.region === r.key && q.year === year), mean: r.n / years.length }))
-      .reduce((a, b) => (b.v - b.mean > a.v - a.mean ? b : a));
-    return T.answerYear(year, num(list.length), T.regions[top.key], top.v, num(top.mean)) + suffix;
+    if (region) return (state.place ? T.placeIn(state.place, T.regions[region]) + " " : "") + T.answerRegion(T.regions[region], year, num(list.length), num(summary.regional.get(region).mean), num(most(list, "depth").depth, 0)) + suffix;
+    // Display controls and individual detail clicks do not create a filter query.
+    if (!year) return extras.length ? T.answerFiltered(num(list.length)) + suffix : T.queryPrompt;
+    const { rise, average } = summary;
+    return T.answerYear(year, num(list.length), num(average))
+      + (rise ? T.largestRise(T.regions[rise.key], num(rise.n), num(rise.mean)) : "") + suffix;
   }
   function describe() {
     const { year, region, city } = state, q = byId.get(state.quake), list = chosen();
@@ -118,14 +147,19 @@
     document.querySelectorAll("#legend button[data-mag]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.mag === state.magBand)));
     document.querySelectorAll("#storySteps button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === state.story)));
     syncMapUi();
-    const average = num(values("years").average);
-    $("yearsTitle").textContent = T.yearsTitle(city);
-    $("yearsSub").textContent = city ? T.yearsSubCity(city, average) : T.yearsSub(T.regions[redRegion()], average);
+    const { peak, average } = summary;
+    $("yearsTitle").textContent = city ? T.yearsCity(city) : T.yearsPeak(peak.year, num(peak.n));
+    $("yearsFocus").textContent = city ? T.cityRadius(city, DATA.nearKm) : T.regions[redRegion()];
+    $("yearsOther").hidden = !!city;
+    $("yearsMean").textContent = T.yearsMean(num(average));
     $("regionsTitle").textContent = T.regionsTitle(year); $("regionsSub").textContent = T.regionsSub(year);
     $("afterSub").textContent = T.afterSub;
     $("answer").textContent = sentence(list);
     $("quake").textContent = q ? T.quake(num(q.mag, 1), T.place(q.place), `${day(q)}, ${clock(q)}`, num(q.depth, 0)) : "";
-    $("map").setAttribute("aria-label", T.mapLabel(num(list.length))); $("depth").setAttribute("aria-label", T.depthLabel(num(list.length)));
+    $("densityLegend").hidden = !state.density;
+    document.querySelector('#legend [data-mag="7"] span').textContent = state.density ? T.mags[7] : T.ringed;
+    $("map").setAttribute("aria-label", state.density ? T.densityLabel(num(list.length)) : T.mapLabel(num(list.length)));
+    $("depth").setAttribute("aria-label", T.depthLabel(num(list.length)));
     drawList(list);
   }
 
@@ -173,6 +207,9 @@
     hush();
     if (!("quake" in change)) shown = 10;
     Object.assign(state, change);
+    if ("city" in change || "year" in change || "depthCls" in change || "magBand" in change || change.main >= 0) {
+      summary = state.city || state.year || state.depthCls || state.magBand ? summarize() : overview;
+    }
     const q = byId.get(state.quake);
     if (q && !chosen().includes(q)) state.quake = -1;          // never keep an earthquake selected that is greyed out
     if ("quake" in change && state.quake >= 0) chime(byId.get(state.quake));
@@ -254,6 +291,7 @@
   async function build() {
     T = TEXT[state.lang];
     document.documentElement.lang = state.lang;
+    document.title = T.title;
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = T[e.dataset.t]; });
     hush();
     $("city").placeholder = T.cityHint; $("cities").setAttribute("aria-label", T.city);
@@ -261,7 +299,11 @@
     $("region").innerHTML = `<option value="">${T.allRegions}</option>` + regions.map((r) => `<option value="${r.key}">${T.regions[r.key]} · ${T.regionHas[r.key]}</option>`).join("");
     $("how").innerHTML = T.how.map((words) => `<li>${words}</li>`).join("");
     $("answer").dataset.label = T.answerLabel;
-    const dotBtn = (size, color, label, attr) => `<button type="button" ${attr} aria-pressed="false"><i style="width:${size}px;height:${size}px;background:${color}"></i>${label}</button>`;
+    $("densityBins").innerHTML = MAP.densityBins.map(({ min, color, size }, i, bins) => {
+      const next = bins[i + 1], diameter = Math.round(Math.sqrt(size));
+      return `<li><i style="width:${diameter}px;height:${diameter}px;background:${color}"></i>${next ? `${min}–${next.min - 1}` : `${min}+`}</li>`;
+    }).join("");
+    const dotBtn = (size, color, label, attr) => `<button type="button" ${attr} aria-pressed="false"><i style="width:${size}px;height:${size}px;background:${color}"></i><span>${label}</span></button>`;
     $("main").innerHTML = `<option value="-1">${T.noMain}</option>` + mains.map((e) => e.q).sort((a, b) => b.time - a.time)
       .map((q) => `<option value="${q.id}">${wib(q, { day: "numeric", month: "short", year: "numeric" })}, ${T.short(q.place)}, M${num(q.mag, 1)}</option>`).join("");
     $("legend").innerHTML =
@@ -300,13 +342,12 @@
   // The four headline numbers of the Assignment 2 dashboard. They describe all the data, so they do not follow the selection.
   function facts(deep) {
     const percent = (v) => num(100 * v, 0) + "%", [first] = regions, mean = quakes.length / years.length;
-    const busy = most(years.map((year) => ({ year, n: count((q) => q.year === year) })), "n"), s = middle("s"), d = middle("d");
     $("facts").setAttribute("aria-label", T.facts);
     $("facts").innerHTML = [
       [percent(first.n / quakes.length), T.fact1(T.regions[first.key])],
       [percent(deep / quakes.length), T.fact2],
       ["+" + percent(busy.n / mean - 1), T.fact3(busy.year)],
-      [num(s / d) + "×", T.fact4],
+      [num(shallow.median / deepMain.median) + "×", `${T.fact4}<small>${T.sample(shallow.n, deepMain.n)}</small>`],
     ].map(([big, what]) => `<li><b>${big}</b><span>${what}</span></li>`).join("");
   }
   // The bars of the M7+ can sit far below the map, so bring the sentence and the map back into view.
@@ -321,6 +362,7 @@
   const PLOTS = { map: MAP, depth: DEPTH };
   let hover = -1, over = "map";                                // `over`: the plot that shows the details, the last one used
   function nearest(id, event) {
+    if (id === "map" && state.density) return -1;
     const box = $(id).getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top, width = views[id].width();
     let found = -1, reach = event.pointerType === "touch" ? 20 : 9;
     for (const q of chosen()) {
@@ -333,7 +375,7 @@
     const q = byId.get(hover >= 0 ? hover : state.quake);
     for (const id of Object.keys(PLOTS)) {
       const el = $(id).parentElement.querySelector(".tip");
-      el.hidden = !q || id !== over;
+      el.hidden = !q || id !== over || (id === "map" && state.density);
       if (el.hidden) continue;
       el.textContent = "";
       [["b", "M" + num(q.mag, 1)], ["span", T.place(q.place)], ["span", `${day(q)}, ${clock(q)}`], ["span", T.deep(num(q.depth, 0))]]
@@ -389,7 +431,7 @@
     $(id).addEventListener("pointermove", (event) => { if (!drag && event.pointerType !== "touch") point(id, nearest(id, event)); });
     $(id).addEventListener("pointerleave", () => { if (!drag) point(id, -1); });
     $(id).addEventListener("click", (event) => {
-      if (suppressClick) return;
+      if (suppressClick || (id === "map" && state.density)) return;
       const quake = nearest(id, event);
       hover = -1; over = id;
       set({ quake: quake === state.quake ? -1 : quake });

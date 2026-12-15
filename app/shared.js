@@ -1,7 +1,6 @@
 // What every chart shares: the colours of the Assignment 2 dashboard, the parameters, and the rule that says which earthquakes are chosen.
 (function () {
-  // Assignment 2 sequential depth palette (Shallow = pink, Intermediate = red, Deep = dark brown)
-  window.COLOR = { s: "#F1948A", i: "#C0392B", d: "#5B140B", red: "#C0392B", grey: "#CBD5E1", off: "#B0BCC9",
+  window.COLOR = { s: "#CC5034", i: "#A22234", d: "#5B140B", red: "#C0392B", grey: "#CBD5E1", off: "#B0BCC9",
     ink: "#0F172A", muted: "#475569", sea: "#EEF3F8", select: "#1D4ED8" };
 
   // The part of the map in view: its west edge, north edge and width in degrees. The map and the cross-section share it.
@@ -19,7 +18,8 @@
     + " + cos(cLat * PI / 180) * cos(datum.lat * PI / 180) * pow(sin((datum.lon - cLon) * PI / 360), 2)))";
   window.NEAR = `(place === 0 || (datum.time >= from && datum.time <= to && ${km} <= ${DATA.nearKm}))`;
   window.MAG_OK = `(magBand === 0 || (magBand === 5 && datum.mag < 6) || (magBand === 6 && datum.mag >= 6 && datum.mag < 7) || (magBand === 7 && datum.mag >= 7))`;
-  window.CHOSEN = `((year === 0 || datum.year === year) && (region === '' || datum.region === region) && (depthCls === '' || datum.cls === depthCls) && ${MAG_OK} && ${NEAR})`;
+  window.BAND_OK = `((depthCls === '' || datum.cls === depthCls) && ${MAG_OK})`;
+  window.CHOSEN = `((year === 0 || datum.year === year) && (region === '' || datum.region === region) && ${BAND_OK} && ${NEAR})`;
 
   // The same distance for the sentence and for clicks.
   window.distance = (a, b) => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gempa kuat di Indonesia, 2016–2025</title>
+<title>Gempa M5+ Indonesia 2016–2025</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app/style.css">
 </head>
@@ -40,16 +40,13 @@
       <label for="main" data-t="main"></label>
       <select id="main"></select>
     </div>
-    <button type="button" id="reset" data-t="reset"></button>
-    <button type="button" id="speak"></button>
+    <div class="control-actions">
+      <button type="button" id="reset" data-t="reset"></button>
+      <button type="button" id="speak"></button>
+    </div>
     <p id="note" role="alert"></p>
   </div>
   <p id="answer" role="status" aria-live="polite"></p>
-
-  <div class="story-bar" role="navigation" aria-label="Tur temuan utama">
-    <span class="story-label" data-t="storyLabel"></span>
-    <div class="story-steps" id="storySteps"></div>
-  </div>
 
   <div class="grid">
   <section class="card">
@@ -68,13 +65,26 @@
       <div id="map" class="chart" role="img"></div>
       <div class="tip" hidden></div>
     </div>
+    <div id="densityLegend" hidden>
+      <span data-t="densityKey"></span>
+      <ul id="densityBins"></ul>
+    </div>
     <ul id="legend"></ul>
+    <div class="story-bar" role="navigation" aria-label="Tur temuan utama">
+      <span class="story-label" data-t="storyLabel"></span>
+      <div class="story-steps" id="storySteps"></div>
+    </div>
   </section>
 
   <section class="card">
-    <h2 id="yearsTitle"></h2>
-    <p class="muted" id="yearsSub"></p>
-    <div id="years" class="chart"></div>
+    <h2 data-t="frequencyTitle"></h2>
+    <p class="muted" id="yearsTitle"></p>
+    <div id="years" class="chart" aria-labelledby="yearsTitle" aria-describedby="yearsLegend"></div>
+    <ul class="muted" id="yearsLegend">
+      <li id="yearsFocus"></li>
+      <li id="yearsOther" data-t="otherRegions"></li>
+      <li id="yearsMean"></li>
+    </ul>
     <h3 id="regionsTitle"></h3>
     <p class="muted" id="regionsSub"></p>
     <div id="regions" class="chart"></div>
